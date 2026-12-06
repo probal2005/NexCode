@@ -56,3 +56,5 @@ Use `catalog`, `provider-inspect PROVIDER`, `model-list PROVIDER`, `discover [SO
 ## Desktop client
 
 The Phase 3 Tauri workbench opens workspaces through a native chooser and uses the existing local engine for read-only plans, diffs, sessions, and provider inspection. See the [Ubuntu prerequisites, launch commands, and smoke checks](docs/DESKTOP.md).
+
+For guided Cloudflare Workers AI or Groq setup, enter `/setup cloudflare` or `/setup groq` in NexCode chat. The wizard supports existing encrypted issuers and synthetic permits, with explicit approval for the fixed probe. [Provider onboarding](docs/PROVIDER_ONBOARDING.md)

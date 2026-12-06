@@ -26,7 +26,7 @@ export function localMetadata(path: string, root: string, limit = 16384) {
   } finally { closeSync(fd) }
 }
 
-export function enrollIssuer(store: Store, material: string) {
+export function issuerIdentity(material: string) {
   // Require a public-key PEM. createPublicKey also accepts private material.
   if (!/^-----BEGIN PUBLIC KEY-----\r?\n[\s\S]+\r?\n-----END PUBLIC KEY-----\s*$/.test(material)) {
     throw new Fault('QUALIFICATION', 'Supply an Ed25519 public key')
@@ -36,7 +36,12 @@ export function enrollIssuer(store: Store, material: string) {
   catch { throw new Fault('QUALIFICATION', 'Invalid issuer public key') }
   if (key.asymmetricKeyType !== 'ed25519') throw new Fault('QUALIFICATION', 'An Ed25519 public key is required')
   const id = createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex')
-  store.trustIssuer(id, key.export({ type: 'spki', format: 'pem' }).toString())
+  return { id, pem: key.export({ type: 'spki', format: 'pem' }).toString() }
+}
+
+export function enrollIssuer(store: Store, material: string) {
+  const { id, pem } = issuerIdentity(material)
+  store.trustIssuer(id, pem)
   if (!store.issuer(id)) throw new Fault('QUALIFICATION', 'Issuer revoked in this state database')
   return id
 }

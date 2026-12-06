@@ -103,3 +103,9 @@ The dependency review reproduced seven moderate npm findings on the old headless
 A locally controlled issuer authenticates the user's review only. Neither the issuer key nor a signed permit establishes no-overage. Maintain verified provider-side billing controls, a separately reviewed privacy scope, and expire or revoke evidence when terms, account settings, models, or credentials change. [Individual qualification workflow](UBUNTU_SETUP.md#individual-issuer-and-permit-workflow)
 
 The Phase 3 desktop lockfile also updated within the existing Vite major to Vite 7.3.8 with esbuild 0.28.2. Separate npm audits of the root and desktop lockfiles reported zero known findings after the changes.
+
+### Phase 3 qualification follow-up
+
+The terminal wizard keeps API credentials and issuer passphrases out of the desktop renderer, JSON-RPC, command arguments and logs. It checks exact model, account, scope, approval and trust before network access, and uses the existing account quota ledger. New key and permit files are exclusive and private. The only added desktop trust operation lists issuer fingerprints and revocation flags. Paid inference, workspace mutation and arbitrary terminal execution remain gated.
+
+Aggregate resource isolation needs an independently delegated cgroup v2 subtree. Verify availability and delegation before designing a disposable qualification fixture. A prospective broker needs to start workloads within the assigned cgroup before user code runs, cap `memory.max`, `pids.max` and `cpu.max`, keep cgroup control files inaccessible inside the sandbox, and verify accounting and teardown using `cgroup.events` and `cgroup.kill`. Per-process limits and successful Bubblewrap teardown do not establish those properties. The cloud cgroup v2 mount is read-only. The physical host delegation and aggregate fixture are pending. [Kernel cgroup v2 reference](https://docs.kernel.org/admin-guide/cgroup-v2.html)

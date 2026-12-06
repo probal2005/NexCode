@@ -20,3 +20,9 @@ The project owner reported these results for the headless Phase 2 commit [`3b257
 | Full process isolation and live provider qualification | NOT TESTED |
 
 Ubuntu 26.04.1 on this hardware is a tested Phase 2 headless configuration. Ubuntu 24.04 remains a documented setup target with its own qualification requirements. The cloud run uses a separate Debian 13 environment. Its Bubblewrap UID map failure, unavailable Secret Service, and missing WebKitGTK network process do not describe the physical computer. Remote desktops, the Phase 3 GUI, arbitrary production mutation, and broader sandbox safety still need separate verification. [Local commands](UBUNTU_SETUP.md#physical-ubuntu-follow-up)
+
+## Owner-reported Phase 3 checkpoint
+
+On physical Ubuntu 26.04.1 LTS, the owner reported 56/56 automated checks at the Phase 3 checkpoint (50 engine, 3 desktop protocol, 2 Rust bridge, and 1 Chromium), with zero findings in both npm audits. Playwright 1.58.2 required the Ubuntu 24.04 x86_64 platform override on that host. The native Tauri app built and launched. Workspace selection, file explorer, editor, Git diff, mock chat and streaming passed manual checks.
+
+Native mutation conflict protection, Secret Service round-trip, sandbox process-tree cancellation, per-process resource limits, writable fixture containment, native editing, journal recovery and rollback passed. Aggregate cgroup isolation and seven additional native GUI checks remain unconfirmed. These host results cover the pushed checkpoint. The follow-up provider wizard requires its own local smoke. Offline Cloudflare issuer, token entry, binding and signing succeeded according to the owner. Authentication, model availability and the live tool-loop remain pending.

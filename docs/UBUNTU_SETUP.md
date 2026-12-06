@@ -134,3 +134,5 @@ node scripts/sign-permit.mjs "$issuer_dir/synthetic-payload.json" \
 ```
 
 OpenSSL prompts for the issuer key passphrase. The signer creates a private output file and refuses to overwrite an existing permit. In chat run `/check-permit PROVIDER /absolute/path/to/synthetic-permit.json` to inspect the binding offline. Only after reviewing both the evidence and its expiry should you choose a live synthetic `/validate` or `/probe` and compare its usage with the official dashboard. A later workspace permit needs separate approval for sending source code and a fresh signing decision. Revoke the issuer with `trust-revoke FINGERPRINT` and revoke or rotate the API credential at the provider when appropriate. The GUI and acceptance command cannot activate these routes.
+
+For the shorter Phase 3 setup, start chat and use `/setup cloudflare` or `/setup groq`. The wizard can reuse an existing issuer and permit and prompts before network access. [Guided onboarding](PROVIDER_ONBOARDING.md)

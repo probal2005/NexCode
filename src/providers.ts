@@ -191,7 +191,8 @@ export type CompatibleId = 'groq' | 'cloudflare' | 'cerebras' | 'openrouter' | '
 export class CompatibleCandidate implements Provider {
   readonly kind = 'remote'
   private readonly base: URL
-  constructor(readonly id: CompatibleId, private readonly transport: Transport, account?: string) {
+  constructor(readonly id: CompatibleId, private readonly transport: Transport, account?: string,
+    private readonly catalogModel?: string) {
     if (id === 'cloudflare' && !/^[a-f0-9]{32}$/.test(account ?? '')) {
       throw new Fault('PROVIDER', 'Invalid Cloudflare account identifier')
     }
@@ -202,7 +203,9 @@ export class CompatibleCandidate implements Provider {
   private async request(path: 'models' | 'chat/completions', signal: AbortSignal, body?: string) {
     signal.throwIfAborted()
     const endpoint = this.id === 'cloudflare' && path === 'models' ? '../models/search' : path
-    const response = await this.transport({ url: new URL(endpoint, this.base), method: body ? 'POST' : 'GET', body, signal })
+    const url = new URL(endpoint, this.base)
+    if (this.id === 'cloudflare' && path === 'models' && this.catalogModel) url.searchParams.set('search', this.catalogModel)
+    const response = await this.transport({ url, method: body ? 'POST' : 'GET', body, signal })
     if (response.status === 429) {
       const header = response.headers.get('retry-after')
       const seconds = header && /^\d+$/.test(header) ? Number(header) :
@@ -243,10 +246,14 @@ export class CompatibleCandidate implements Provider {
       reader.releaseLock()
     }
     const decoded = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { data?: unknown; result?: unknown }
+    if ('success' in decoded && decoded.success === false) throw new Fault('PROVIDER', 'Provider rejected model discovery')
     const data = decoded.data ?? decoded.result
     if (!Array.isArray(data)) throw new Fault('PROVIDER', 'Invalid model catalog')
     // Discovery does not certify capabilities or a cost policy.
-    return data.slice(0, 1000).map(item => ({ id: string(item?.id ?? item?.name, 200), tools: false, contextBytes: 0 }))
+    return data.slice(0, 1000).map(item => ({
+      id: string(this.id === 'cloudflare' ? item?.name : item?.id ?? item?.name, 200),
+      tools: false, contextBytes: 0
+    }))
   }
 
   async *stream(model: string, turns: readonly Turn[], maxOutput: number, signal: AbortSignal): AsyncIterable<ProviderEvent> {

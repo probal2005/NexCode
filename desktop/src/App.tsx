@@ -58,6 +58,8 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const [models, setModels] = useState<Model[]>([])
   const [model, setModel] = useState('')
   const [quotas, setQuotas] = useState<Quotas>()
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [issuers, setIssuers] = useState<{ id: string; revoked: number }[]>([])
   const [routes, setRoutes] = useState<Routing[]>([])
   const [checks, setChecks] = useState<Check[]>([])
   const [diagnosing, setDiagnosing] = useState(false)
@@ -73,11 +75,11 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const report = (reason: unknown) => setError(msg(reason))
   const refreshSessions = async () => setSessions(await client.request('v1.sessions', {}).promise)
   const refreshProviders = async () => {
-    const [next, usage, history] = await Promise.all([
+    const [next, usage, history, trust] = await Promise.all([
       client.request('v2.providers.catalog', {}).promise, client.request('v2.providers.quotas', {}).promise,
-      client.request('v2.routing.history', {}).promise
+      client.request('v2.routing.history', {}).promise, client.request('v1.trust.list', {}).promise
     ])
-    setCatalog(next); setQuotas(usage); setRoutes(history)
+    setCatalog(next); setQuotas(usage); setRoutes(history); setIssuers(trust)
     setProvider(old => old || next.providers[0]?.id || '')
   }
   const connect = async (reconnect = false) => {
@@ -90,7 +92,7 @@ export function App({ transport }: { transport: BridgeTransport }) {
       setPath(opened.workspace); setSession(undefined); setObjective(''); setText(''); setActivities([])
       setFiles([]); setSessions([]); setFile(''); setContents(''); setDraft(''); setScratch(false)
       setDiff(undefined); setReview(undefined); setChecks([]); setGit(undefined)
-      setCatalog(undefined); setProvider(''); setQuotas(undefined); setRoutes([])
+      setCatalog(undefined); setProvider(''); setQuotas(undefined); setRoutes([]); setIssuers([]); setSetupOpen(false)
       const tree = await client.request('v1.inventory', {}).promise
       setFiles(tree)
       setConnected(true)
@@ -335,13 +337,30 @@ export function App({ transport }: { transport: BridgeTransport }) {
           <Notice>Desktop sessions use the deterministic mock. Live activation requires a qualified account, model and workspace permit through the secure CLI.</Notice>
           <div className="metrics"><div><small>Registry</small><strong>{catalog?.signatureCurrent ? `v${catalog.version}` : 'Unverified'}</strong></div><div><small>Catalog providers</small><strong>{catalog?.providers.length ?? '—'}</strong></div><div><small>Quota windows</small><strong>{quotas?.windows.length ?? '—'}</strong></div></div>
           <div className="pickers">
-            <label>Provider <select value={provider} onChange={e => setProvider(e.target.value)} disabled={!catalog}><option value="">Select a provider</option>{catalog?.providers.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
+            <label>Provider <select aria-label="Provider" value={provider} onChange={e => setProvider(e.target.value)} disabled={!catalog}><option value="">Select a provider</option>{catalog?.providers.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
             <label>Model metadata <select value={model} onChange={e => setModel(e.target.value)} disabled={!models.length}><option value="">{models.length ? 'Inspect model' : 'No reviewed models'}</option>{models.map(row => <option key={row.id}>{row.id}</option>)}</select></label>
           </div>
           {chosen && <p className="muted">{chosen.label} · {display(chosen.state)} · Account {chosen.accountQualified ? 'qualified' : 'qualification required'}</p>}
           {models.filter(row => row.id === model).map(row => <p key={row.id}>{row.contextTokens ?? 'Unknown'} context tokens · Tools {row.tools ? 'supported' : 'unavailable'} · Streaming {row.streaming ? 'supported' : 'unavailable'}</p>)}
+          <button type="button" className="secondary" aria-expanded={setupOpen}
+            onClick={() => setSetupOpen(open => !open)} disabled={!chosen}><Plus size={15} /> Add provider</button>
+          {setupOpen && chosen && <section aria-label="Provider setup">
+            <h2>Set up {chosen.label}</h2>
+            {chosen.id === 'cloudflare' || chosen.id === 'groq' ? <>
+              <p>Review account billing, model capabilities, and synthetic data terms before authorizing a probe.</p>
+              <p>Official documentation <code>{chosen.id === 'cloudflare' ?
+                'https://developers.cloudflare.com/workers-ai/' : 'https://console.groq.com/docs/overview'}</code></p>
+              <p>API tokens <code>{chosen.id === 'cloudflare' ?
+                'https://dash.cloudflare.com/profile/api-tokens' : 'https://console.groq.com/keys'}</code></p>
+              <p>Start NexCode chat for this workspace in your terminal and enter <code>/setup {chosen.id}</code>.
+                The terminal handles hidden input, issuer selection, signing, Secret Service, and probe approval.</p>
+            </> : <Notice>Account qualification is unavailable for this provider. Catalog metadata can be inspected offline.</Notice>}
+            <h2>Trusted issuers</h2>
+            {issuers.length ? <ul>{issuers.map(issuer => <li key={issuer.id}><code>{issuer.id}</code> · {issuer.revoked ? 'Revoked' : 'Enrolled'}</li>)}</ul> :
+              <p className="muted">No issuers recorded in this state store.</p>}
+          </section>}
           <h2>Account quotas</h2>
-          {quotas?.accounts.length ? quotas.accounts.map((row, index) => <div key={index} className="data-row"><b>{row.provider ?? 'Account'}</b><span>{row.used} / {row.requestLimit} requests</span><small>Resets {time(row.reset)}</small></div>) :
+          {quotas?.accounts.length ? quotas.accounts.map((row, index) => <div key={index} className="data-row"><b>{row.provider ?? 'Account'}</b><span>{row.used} / {row.requestLimit} requests</span><small>{row.cooldown > Date.now() ? `Cooling down until ${time(row.cooldown)}` : `Resets ${time(row.reset)}`} · {row.reportedLifetimeTokens ?? 0} reported lifetime tokens</small></div>) :
             <p className="muted">No account usage recorded in this state store.</p>}
           {quotas?.windows.map((row, index) => <div key={index} className="data-row"><b>{row.provider}</b><span>{row.remaining} / {row.ceiling} {row.unit} remaining</span><small>{time(row.reset)}</small></div>)}
           <h2>Routing activity</h2>

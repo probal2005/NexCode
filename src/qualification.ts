@@ -99,7 +99,10 @@ export async function probeInference(adapter: Provider, model: string, signal: A
   let call: Call | undefined
   let ended = false
   for await (const event of adapter.stream(model, probeTurns, 128, signal)) {
-    if (event.type === 'call') call = event.call
+    if (event.type === 'call') {
+      if (call) throw new Fault('PROVIDER', 'Synthetic response returned multiple tool calls')
+      call = event.call
+    }
     if (event.type === 'end') ended = true
   }
   if (!ended || !call || !probeCall(call)) throw new Fault('PROVIDER', 'Synthetic tool call did not match expectations')
@@ -190,6 +193,7 @@ export class QualifiedRoute {
 
   get model() { return { id: this.#proof.model, contextBytes: this.#proof.contextBytes, tools: true } }
   get expires() { return this.#proof.expires }
+  get requestLimit() { return this.#proof.requestLimit }
   get bucket() { return JSON.stringify([this.#proof.provider, this.#proof.account]) }
   eligible(scope: Proof['scope'], now = Date.now()) {
     return this.#trusted() && this.expires > now && this.#proof.scope === scope &&
@@ -201,11 +205,12 @@ export class QualifiedRoute {
     const origin = proof.provider === 'groq' ? 'https://api.groq.com' : 'https://api.cloudflare.com'
     const prefix = proof.provider === 'groq' ? '/openai/v1/' : `/client/v4/accounts/${proof.account}/ai/v1/`
     const models = proof.provider === 'groq' ? prefix + 'models' : prefix.replace(/v1\/$/, 'models/search')
+    const query = proof.provider === 'cloudflare' ? '?' + new URLSearchParams({ search: proof.model }).toString() : ''
     const transportFor = (onReserve: (id: string) => void): Transport => async ({ url, method, body, signal }) => {
       const now = clock()
       signal.throwIfAborted()
       if (!this.eligible(scope, now)) throw new Fault('QUALIFICATION', 'Qualification has expired or been revoked')
-      if (url.origin !== origin || url.username || url.password || url.search || url.hash ||
+      if (url.origin !== origin || url.username || url.password || url.search !== (method === 'GET' ? query : '') || url.hash ||
           url.pathname !== (method === 'GET' ? models : prefix + 'chat/completions')) {
         throw new Fault('QUALIFICATION', 'Endpoint outside qualification')
       }
@@ -240,7 +245,7 @@ export class QualifiedRoute {
       }
     }
     const make = (onReserve: (id: string) => void) =>
-      this.#credentials.guard(proof.provider, new CompatibleCandidate(proof.provider, transportFor(onReserve), proof.account))
+      this.#credentials.guard(proof.provider, new CompatibleCandidate(proof.provider, transportFor(onReserve), proof.account, proof.model))
     const bucket = this.bucket
     return {
       id: proof.provider,

@@ -176,6 +176,11 @@ export class Store {
       .run(bucket, tokens)
   }
 
+  accountQuota(bucket: string) {
+    return this.db.prepare(`SELECT opened, reset, used, limit_value AS requestLimit, cooldown,
+      coalesce(tokens, 0) AS reportedLifetimeTokens FROM quota LEFT JOIN usage USING(bucket) WHERE bucket=?`).get(bucket)
+  }
+
   quotas() {
     return this.db.prepare(`SELECT CASE WHEN json_valid(bucket) THEN json_extract(bucket, '$[0]') END AS provider,
       opened, reset, used, limit_value AS requestLimit, cooldown,

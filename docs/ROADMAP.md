@@ -46,3 +46,5 @@ After approval, Phase 3 should first stabilize the typed stdio contracts and the
 ## Physical-host acceptance gate update
 
 The Ubuntu 26.04.1 Phase 2 fixture results clear the initial headless compatibility check for the reported host. Next run `verify-local` on that host, capture per-check results, and complete the native Phase 3 graphical smoke test separately. Review aggregate limits and hostile mutation scenarios before considering production writes or command dispatch. Verify account/model no-overage and privacy terms before any separately approved synthetic probe. The individual issuer workflow prepares signed evidence and does not turn on a route. Phase 4 remains outside this work.
+
+Phase 3 follow-up acceptance tracks the guided synthetic qualification and provider dashboard, live account verification, the outstanding native GUI checks, and aggregate cgroup isolation. Keep broader desktop activation and Phase 4 behind separate review.

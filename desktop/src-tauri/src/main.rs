@@ -59,6 +59,7 @@ const ALLOWED: &[&str] = &[
     "v1.resume",
     "v1.cancel",
     "v1.diagnostics",
+    "v1.trust.list",
     "v1.rehearsal.start",
     "v1.rehearsal.approve",
     "v2.providers.catalog",
@@ -363,9 +364,13 @@ mod tests {
             "v2.registry.install",
             "v2.providers.discover",
             "v1.credentials.read",
+            "v1.trust.add",
+            "v1.trust.revoke",
+            "v2.providers.activate",
         ] {
             assert!(!safe_rpc(method, "a-1", &json!({})));
         }
+        assert!(safe_rpc("v1.trust.list", "a-1", &json!({})));
         assert!(safe_rpc("v1.plan", "a-1", &json!({"goal":"inspect"})));
         assert!(!safe_rpc("v1.read", "a\n1", &json!({})));
     }

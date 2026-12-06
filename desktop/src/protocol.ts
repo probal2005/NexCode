@@ -8,7 +8,7 @@ export type Check = { check: string; status: string; detail: string }
 export type Model = { id: string; contextTokens: number | null; tools: boolean; streaming: boolean }
 export type Catalog = { version: number | null; expires: number | null; signatureCurrent: boolean;
   providers: { id: string; label: string; state: string; accountQualified: boolean; models: Model[]; docs: string }[] }
-export type Quotas = { accounts: { provider?: string; used: number; requestLimit: number; reset: number; cooldown: number }[];
+export type Quotas = { accounts: { provider?: string; used: number; requestLimit: number; reset: number; cooldown: number; reportedLifetimeTokens?: number }[];
   windows: { provider: string; unit: string; used: number; ceiling: number; remaining: number; reset: number }[];
   history: { provider: string; observed: number; reportedTokens: number | null }[] }
 export type Routing = { provider: string; model: string; outcome: string; reasons?: string[]; observed: number; latencyMs?: number }
@@ -29,6 +29,7 @@ export interface Methods {
   'v1.plan': [{ goal: string }, Session]
   'v1.resume': [{ id: string }, Session]
   'v1.cancel': [{ id: string }, { cancelled: boolean }]
+  'v1.trust.list': [object, { id: string; revoked: number }[]]
   'v1.diagnostics': [object, { checks: Check[] }]
   'v1.rehearsal.start': [object, Review]
   'v1.rehearsal.approve': [{ digest: string }, Review]

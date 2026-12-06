@@ -1,3 +1,7 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { createIssuerFiles, draftSynthetic, privateLocation, qualifySynthetic, signSynthetic } from './onboarding.js'
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import { registryAllows } from './catalog.js'
@@ -9,7 +13,7 @@ import type { ProviderId } from './qualification.js'
 import { Router } from './providers.js'
 import type { Provider } from './providers.js'
 import { CodingRehearsal } from './rehearsal.js'
-import { enrollIssuer, localMetadata } from './trust.js'
+import { enrollIssuer, issuerIdentity, localMetadata } from './trust.js'
 import { Keyring } from './keyring.js'
 import { Store } from './store.js'
 import type { Workspace } from './workspace.js'
@@ -54,7 +58,90 @@ export async function chat(workspace: Workspace, directory: string, trustPath: s
     if (!id || !key) throw new Fault('QUALIFICATION', 'Select an enrolled, non-revoked issuer')
     return { key, trusted: () => Boolean(store.issuer(id)) }
   }
-  const help = '/status /issuer FINGERPRINT /keyring-save PROVIDER /keyring-load PROVIDER /keyring-remove PROVIDER /add PROVIDER /binding PROVIDER /remove PROVIDER /check-permit PROVIDER PERMIT /validate PROVIDER PERMIT /probe PROVIDER PERMIT /activate PROVIDER PERMIT /deactivate PROVIDER /model PROVIDER|auto /quota /sessions /resume ID /mode plan|read-only /rehearse /approve DIGEST /quit'
+  const ask = async (label: string, hidden = false) => {
+    if (hidden) process.stdout.write(label)
+    muted = hidden
+    try { return (await rl.question(hidden ? '' : label, { signal })).trim() }
+    finally { muted = false; if (hidden) process.stdout.write('\n') }
+  }
+  const verifyPermit = (provider: ProviderId, envelope: unknown) => {
+    const { key, trusted } = gate()
+    return QualifiedRoute.verify(envelope, key, { provider, workspace: workspace.root, credentials },
+      Date.now(), trusted, model => registryAllows(store, provider, model))
+  }
+  const setup = async (provider: ProviderId) => {
+    const config = join(homedir(), '.config')
+    const base = join(config, 'nexcode')
+    const dir = join(base, 'issuer')
+    const publicPath = join(dir, 'issuer.pub')
+    const privatePath = join(dir, 'issuer.pem')
+    const defaultPermit = join(dir, 'synthetic-permit.json')
+    print({ provider, ...providers[provider], enrolledIssuers: store.issuers(), existingIssuer: existsSync(publicPath),
+      existingPermit: existsSync(defaultPermit), mode: 'synthetic-only' })
+    const choice = await ask('Issuer fingerprint, existing, or new (blank keeps selection): ')
+    if (choice === 'existing') {
+      const material = localMetadata(publicPath, workspace.root)
+      const { id } = issuerIdentity(material)
+      if (!store.issuer(id) && await ask(`Confirm trusted public key ${id}. Type enroll: `) !== 'enroll') return
+      issuer = enrollIssuer(store, material)
+    } else if (choice === 'new') {
+      privateLocation(homedir(), workspace.root)
+      for (const folder of [config, base]) {
+        mkdirSync(folder, { recursive: true, mode: 0o700 })
+        privateLocation(folder, workspace.root)
+      }
+      const passphrase = await ask('New issuer passphrase (hidden): ', true)
+      if (passphrase.length < 12 || passphrase !== await ask('Repeat passphrase (hidden): ', true)) {
+        throw new Fault('INPUT', 'Passphrases must match and contain at least 12 characters')
+      }
+      mkdirSync(dir, { mode: 0o700 })
+      issuer = enrollIssuer(store, createIssuerFiles(privatePath, publicPath, passphrase))
+    } else if (choice) {
+      if (!store.issuer(choice)) throw new Fault('QUALIFICATION', 'Issuer is unknown or revoked')
+      issuer = choice
+    }
+    gate()
+    active.clear()
+    liveTested.clear()
+    selection = undefined
+    print({ issuer })
+    const source = await ask('Credential source (keyring / hidden / session): ')
+    if (source === 'keyring') credentials.set(provider, await keyring.load(provider, signal))
+    else if (source === 'hidden') credentials.set(provider, await ask('API key (hidden): ', true))
+    else if (source !== 'session') return
+    if (!credentials.has(provider)) throw new Fault('AUTH', 'Session credential unavailable')
+    const permit = await ask('Permit path, new, or blank for the existing default: ')
+    let envelope: unknown
+    if (permit === 'new') {
+      const account = await ask('Exact account ID: ')
+      const model = await ask('Exact reviewed streaming and tool-capable model ID: ')
+      const evidence = await ask('Private evidence reference: ')
+      if (await ask('Confirm account-level hard no-overage and synthetic data approval. Type attest: ') !== 'attest') return
+      const payload = draftSynthetic(provider, workspace.root, credentials, account, model, evidence, Date.now())
+      privateLocation(dir, workspace.root)
+      envelope = signSynthetic(payload, privatePath, workspace.root, await ask('Issuer passphrase (hidden): ', true))
+    } else envelope = JSON.parse(localMetadata(permit || defaultPermit, workspace.root))
+    const route = verifyPermit(provider, envelope)
+    if (!route.eligible('synthetic')) throw new Fault('QUALIFICATION', 'Synthetic permit required')
+    if (permit === 'new') {
+      const destination = join(dir, `synthetic-${Date.now()}-permit.json`)
+      writeFileSync(destination, JSON.stringify(envelope) + '\n', { flag: 'wx', mode: 0o600 })
+      print({ savedPermit: destination })
+    }
+    print({ signature: 'verified', model: route.model.id, expires: route.expires, quota: store.accountQuota(route.bucket) })
+    if (await ask('Allow one model lookup and up to two fixed synthetic inference requests? Type probe: ') !== 'probe') return
+    activeTask = new AbortController()
+    try {
+      print(await qualifySynthetic(route, store, AbortSignal.any([signal, activeTask.signal])))
+      liveTested.set(provider, route.model.id)
+    } finally { activeTask = undefined }
+    if (await ask('Save credential to Secret Service? Type save: ') === 'save') {
+      await credentials.store(provider, key => keyring.save(provider, key, signal))
+      print({ provider, credential: 'keyring' })
+    }
+    print({ provider, activated: false, followUp: 'Compare provider dashboard quota and billing with the report' })
+  }
+  const help = '/setup PROVIDER /status /issuer FINGERPRINT /keyring-save PROVIDER /keyring-load PROVIDER /keyring-remove PROVIDER /add PROVIDER /binding PROVIDER /remove PROVIDER /check-permit PROVIDER PERMIT /validate PROVIDER PERMIT /probe PROVIDER PERMIT /activate PROVIDER PERMIT /deactivate PROVIDER /model PROVIDER|auto /quota /sessions /resume ID /mode plan|read-only /rehearse /approve DIGEST /quit'
   try {
     print({ mode, help, controlled: 'blocked pending host acceptance' })
     while (!closed && !signal.aborted) {
@@ -64,6 +151,11 @@ export async function chat(workspace: Workspace, directory: string, trustPath: s
         if (credentials.contains(line)) throw new Fault('AUTH', 'Credential detected in input')
         const [command, id, permit, ...extra] = line.split(/\s+/)
         if (command === '/quit') break
+        if (command === '/setup') {
+          if (permit) throw new Fault('INPUT', 'Usage: /setup PROVIDER')
+          await setup(providerId(id))
+          continue
+        }
         if (command === '/help') { print({ help }); continue }
         if (command === '/status') {
           const eligible = new Set([...active].filter(([, route]) => route.eligible('workspace')).map(([provider]) => provider))
@@ -109,11 +201,7 @@ export async function chat(workspace: Workspace, directory: string, trustPath: s
         if (command === '/add') {
           const provider = providerId(id)
           if (permit) throw new Fault('INPUT', 'Provide the key only at the hidden prompt')
-          process.stdout.write('API key (input hidden): ')
-          muted = true
-          try {
-            credentials.set(provider, (await rl.question('', { signal })).trim())
-          } finally { muted = false; process.stdout.write('\n') }
+          credentials.set(provider, await ask('API key (input hidden): ', true))
           active.delete(provider)
           liveTested.delete(provider)
           print({ provider, credential: 'session-only', qualification: 'unverified' })
@@ -163,9 +251,7 @@ export async function chat(workspace: Workspace, directory: string, trustPath: s
         if (command === '/check-permit' || command === '/validate' || command === '/probe' || command === '/activate') {
           const provider = providerId(id)
           if (extra.length) throw new Fault('INVALID_INPUT', 'Use a single qualification file path')
-          const { key, trusted } = gate()
-          const route = QualifiedRoute.verify(JSON.parse(localMetadata(string(permit), workspace.root)), key,
-            { provider, workspace: workspace.root, credentials }, Date.now(), trusted, model => registryAllows(store, provider, model))
+          const route = verifyPermit(provider, JSON.parse(localMetadata(string(permit), workspace.root)))
           if (command === '/check-permit') {
             print({ provider, signature: 'verified', scope: route.eligible('synthetic') ? 'synthetic' : 'workspace',
               model: route.model.id, expires: route.expires, connected: false })

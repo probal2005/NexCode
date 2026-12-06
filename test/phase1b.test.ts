@@ -69,7 +69,7 @@ test('cloudflare compatibility adapter uses official model-search path and norma
     assert.equal(new Headers(init?.headers).get('authorization') === 'Bearer ' + secret, true)
     assert.equal(init?.redirect, 'error')
     attempts++
-    return attempts === 1 ? Response.json({ result: [{ name: 'fixture-model' }] }) :
+    return attempts === 1 ? Response.json({ result: [{ id: 'catalog-uuid', name: 'fixture-model' }] }) :
       new Response('private provider response', { status: 401 })
   }, () => now)
   assert.deepEqual(await adapter.discover(neverAbort()), [{ id: 'fixture-model', tools: false, contextBytes: 0 }])
@@ -277,4 +277,70 @@ test('concurrent directory swaps cannot redirect workspace reads to external fil
   }
   await stopped
   assert.equal(await ws.read('directory/name'), 'inside')
+})
+
+test('guided signing reuses an encrypted issuer, rejects tampering and expiry, and preserves existing files', async t => {
+  const { root, directory } = fixture(t)
+  const { createIssuerFiles, draftSynthetic, signSynthetic } = await import('../dist/onboarding.js')
+  const key = join(directory, 'issuer.pem')
+  const pub = join(directory, 'issuer.pub')
+  const phrase = 'offline-fixture-passphrase'
+  const pk = createIssuerFiles(key, pub, phrase)
+  assert.throws(() => createIssuerFiles(key, pub, phrase), { code: 'EEXIST' })
+  const credentials = new SessionCredentials()
+  credentials.set('groq', secret)
+  const account = 'test-account'
+  assert.throws(() => draftSynthetic('groq', root, credentials, account, 'fixture-model', secret, now), /evidence/)
+  const payload = draftSynthetic('groq', root, credentials, account, 'fixture-model', 'offline', now)
+  assert.ok(!payload.includes(secret))
+  assert.throws(() => signSynthetic(payload, key, root, 'wrong-passphrase'))
+  const envelope = signSynthetic(payload, key, root, phrase)
+  const expected = { provider: 'groq' as const, workspace: root, credentials }
+  const grant = QualifiedRoute.verify(envelope, pk, expected, now)
+  assert.equal(grant.eligible('workspace', now), false)
+  assert.throws(() => QualifiedRoute.verify(envelope, pk, expected, grant.expires), /ineligible/)
+  assert.throws(() => QualifiedRoute.verify(envelope, pk, expected, now, () => false), /signature/)
+})
+
+test('guided Cloudflare qualification stops for a missing model and accounts for each permitted request', async t => {
+  const { root, db } = fixture(t)
+  const { qualifySynthetic } = await import('../dist/onboarding.js')
+  const credentials = new SessionCredentials()
+  credentials.set('cloudflare', secret)
+  const verify = (account: string) => {
+    const clock = Date.now()
+    const envelope = proof(root, credentials, { account, provider: 'cloudflare', scope: 'synthetic', expires: clock + 60000,
+      requestLimit: 3, windowMs: 60000 })
+    return QualifiedRoute.verify(envelope, pem, { provider: 'cloudflare', workspace: root, credentials }, clock)
+  }
+  const missing = verify('0'.repeat(32))
+  await assert.rejects(qualifySynthetic(missing, db, neverAbort(), async (input, init) => {
+    assert.equal(init?.method, 'GET')
+    assert.equal(new URL(String(input)).searchParams.get('search'), 'fixture-model')
+    return Response.json({ success: true, result: [{ name: 'other-model' }] })
+  }), /exact permitted model/)
+  assert.equal(db.accountQuota(missing.bucket)?.used, 1)
+  const route = verify('1'.repeat(32))
+  let sent = 0
+  const transport: typeof fetch = async (input, init) => {
+    sent++
+    assert.equal(new URL(String(input)).origin, 'https://api.cloudflare.com')
+    assert.equal(init?.redirect, 'error')
+    if (sent === 1) return Response.json({ result: [{ id: 'catalog-uuid', name: 'fixture-model' }] })
+    const body = JSON.parse(String(init?.body))
+    assert.equal(body.messages.length, sent === 2 ? 1 : 3)
+    assert.ok(!String(init?.body).includes(root))
+    const delta = sent === 2 ? { tool_calls: [{ index: 0, id: 'fixture', function: { name: 'map', arguments: '{}' } }] } :
+      { content: 'ready' }
+    return new Response('data: ' + JSON.stringify({ choices: [{ delta }], usage: { total_tokens: 23 } }) + '\n\ndata: [DONE]\n\n')
+  }
+  const result = await qualifySynthetic(route, db, neverAbort(), transport)
+  assert.equal(result.activated, false)
+  assert.equal(result.quota?.used, 3)
+  assert.equal(result.quota?.reportedLifetimeTokens, 46)
+  await assert.rejects(qualifySynthetic(route, db, neverAbort(), transport), { code: 'QUOTA' })
+  assert.equal(sent, 3)
+  const cancelled = AbortSignal.abort()
+  await assert.rejects(qualifySynthetic(route, db, cancelled, transport), { name: 'AbortError' })
+  assert.equal(sent, 3)
 })
