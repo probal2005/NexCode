@@ -5,11 +5,13 @@ import { randomUUID } from 'node:crypto'
 import { Fault } from './core.js'
 import type { QuotaCharge } from './quota.js'
 import type { State } from './core.js'
+import type { IndexedFile, TaskMode } from './intelligence.js'
 import type { Call, Turn } from './providers.js'
 
 export type Session = {
   id: string; workspace: string; state: State; goal: string; turns: Turn[];
   requestAttempts?: number; contextSummary?: { originalBytes: number; sentBytes: number; retainedGroups: number; omitted: number; duplicates: number; truncated: number };
+  mode?: TaskMode;
   inference?: 'mock' | 'qualified'; pending?: Call; answer?: string; sequence: number; revision: number; steps: number
 }
 
@@ -88,7 +90,11 @@ export class Store {
       if (version <= 7) this.db.exec(`
         CREATE TABLE benchmark_run (id INTEGER PRIMARY KEY, observed INTEGER NOT NULL, body TEXT NOT NULL);
         PRAGMA user_version=8;`)
-      else if (version !== 8) throw new Fault('DATABASE', 'Unsupported session database version')
+      if (version <= 8) this.db.exec(`
+        CREATE TABLE repository_file (workspace TEXT NOT NULL, path TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workspace,path));
+        CREATE VIRTUAL TABLE repository_search USING fts5(workspace UNINDEXED, path, symbols);
+        PRAGMA user_version=9;`)
+      else if (version !== 9) throw new Fault('DATABASE', 'Unsupported session database version')
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.close()
@@ -308,11 +314,40 @@ export class Store {
       .map(({ body, ...row }) => ({ ...row, report: JSON.parse(String(body)) }))
   }
 
+  indexedFiles(workspace: string): IndexedFile[] {
+    return this.db.prepare('SELECT body FROM repository_file WHERE workspace=?').all(workspace)
+      .map(row => JSON.parse(String(row.body)) as IndexedFile)
+  }
+
+  replaceRepositoryIndex(workspace: string, files: IndexedFile[]) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.db.prepare('DELETE FROM repository_search WHERE workspace=?').run(workspace)
+      this.db.prepare('DELETE FROM repository_file WHERE workspace=?').run(workspace)
+      const save = this.db.prepare('INSERT INTO repository_file VALUES (?,?,?)')
+      const search = this.db.prepare('INSERT INTO repository_search VALUES (?,?,?)')
+      for (const file of files) {
+        save.run(workspace, file.path, JSON.stringify(file))
+        search.run(workspace, file.path, file.symbols.map(symbol => symbol.name).join(' '))
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  indexMatches(workspace: string, terms: string[]) {
+    const query = terms.map(term => '"' + term.replaceAll('"', '""') + '"').join(' OR ')
+    return this.db.prepare('SELECT path FROM repository_search WHERE workspace=? AND repository_search MATCH ? ORDER BY rank,path LIMIT 10')
+      .all(workspace, query).map(row => String(row.path))
+  }
+
   close() { this.db.close() }
 
-  create(workspace: string, goal: string, inference: Session['inference'] = 'mock'): Session {
+  create(workspace: string, goal: string, inference: Session['inference'] = 'mock', mode?: TaskMode): Session {
     const session: Session = { id: randomUUID(), workspace, goal, state: 'queued',
-      turns: [{ role: 'user', text: goal }], inference, revision: 0, steps: 0, sequence: 0 }
+      turns: [{ role: 'user', text: goal }], ...(mode ? { mode } : {}), inference, revision: 0, steps: 0, sequence: 0 }
     this.db.prepare('INSERT INTO session VALUES (?, ?, ?, ?)').run(session.id, workspace, 0, JSON.stringify(session))
     return session
   }

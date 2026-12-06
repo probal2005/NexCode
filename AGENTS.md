@@ -15,3 +15,5 @@ Phase 2 authorization covers offline multi-provider work. Review [discovery](doc
 Phase 3 is restricted to the desktop client on the authorized feature branch. Run the root checks and the desktop checks in [desktop verification](docs/DESKTOP.md). Keep native Tauri IPC on a literal method allowlist. The renderer must not receive credentials, raw process output, shell access, or writable workspace APIs. Workspace selection goes through the native folder dialog. Phase 4 requires separate approval.
 
 Phase 3 provider qualification uses the terminal wizard and the existing permit and quota gates. Keep secrets and signing material in the trusted terminal engine path. Desktop trust inspection exposes fingerprints and revocation flags only. Record provider dashboard evidence and live probe results separately from transport fixtures.
+
+Phase 4 offline work belongs on `phase-4/agent-intelligence`. Keep mode selection informational at the broker boundary, keep repository metadata in private state, and do not dispatch extension manifests or fictional approval results. Maintain the production command and write gates until host acceptance.

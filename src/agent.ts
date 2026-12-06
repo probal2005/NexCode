@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import type { TaskMode } from './intelligence.js'
+import { taskSteps } from './intelligence.js'
 import { compactContext } from './context.js'
 import { Fault, publicFault, transition } from './core.js'
 import type { Emit, Event, State } from './core.js'
@@ -7,9 +9,9 @@ import { MockProvider, Router, validateCall } from './providers.js'
 import type { Call, Turn } from './providers.js'
 import type { Session, Store } from './store.js'
 
-export function mockRouter(workspace: string) {
+export function mockRouter(workspace: string, mode?: TaskMode) {
   const router = new Router()
-  const provider = new MockProvider()
+  const provider = new MockProvider('mock', mode)
   router.register({ provider, workspace, model: provider.model, hardFree: true,
     privacyApproved: true, remaining: 16000, evidenceUntil: Infinity, cooldownUntil: 0, failures: 0 })
   return router
@@ -77,7 +79,7 @@ export class Agent {
       if (session.state === 'verification') {
         if (!session.answer?.trim() || session.pending) throw new Fault('STATE', 'Plan has incomplete evidence')
         state('completed')
-        publish('result', { answer: session.answer, verification: 'plan structure only' })
+        publish('result', { answer: session.answer, verification: 'plan structure only', ...(session.mode ? { mode: session.mode, plan: taskSteps(session.mode) } : {}) })
       } else if (session.state === 'planning') {
         throw new Fault('LIMIT', 'Task turn budget exhausted')
       }

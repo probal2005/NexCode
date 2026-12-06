@@ -60,7 +60,7 @@ test('cloudflare compatibility adapter uses official model-search path and norma
   const { root, db } = fixture(t)
   const credentials = new SessionCredentials()
   credentials.set('cloudflare', secret)
-  const grant = QualifiedRoute.verify(proof(root, credentials, { provider: 'cloudflare', scope: 'synthetic' }), pem,
+  const grant = QualifiedRoute.verify(proof(root, credentials, { provider: 'cloudflare', scope: 'synthetic', requestLimit: 3 }), pem,
     { provider: 'cloudflare', workspace: root, credentials }, now)
   let attempts = 0
   const adapter = grant.adapter(db, 'synthetic', async (input, init) => {
@@ -70,12 +70,13 @@ test('cloudflare compatibility adapter uses official model-search path and norma
     assert.equal(init?.redirect, 'error')
     attempts++
     return attempts === 1 ? Response.json({ result: [{ id: 'catalog-uuid', name: 'fixture-model' }] }) :
-      new Response('private provider response', { status: 401 })
+      new Response('private provider response', { status: attempts === 2 ? 401 : 403 })
   }, () => now)
   assert.deepEqual(await adapter.discover(neverAbort()), [{ id: 'fixture-model', tools: false, contextBytes: 0 }])
-  await assert.rejects(adapter.discover(neverAbort()), /refused authentication/)
+  await assert.rejects(adapter.discover(neverAbort()), /refused authentication.*401/)
+  await assert.rejects(adapter.discover(neverAbort()), /refused scope.*403/)
   await assert.rejects(adapter.discover(neverAbort()), /quota/)
-  assert.equal(attempts, 2)
+  assert.equal(attempts, 3)
 })
 
 test('quota reservations and cooldown survive reopening and allow resumption after reset', t => {

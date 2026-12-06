@@ -48,3 +48,11 @@ After approval, Phase 3 should first stabilize the typed stdio contracts and the
 The Ubuntu 26.04.1 Phase 2 fixture results clear the initial headless compatibility check for the reported host. Next run `verify-local` on that host, capture per-check results, and complete the native Phase 3 graphical smoke test separately. Review aggregate limits and hostile mutation scenarios before considering production writes or command dispatch. Verify account/model no-overage and privacy terms before any separately approved synthetic probe. The individual issuer workflow prepares signed evidence and does not turn on a route. Phase 4 remains outside this work.
 
 Phase 3 follow-up acceptance tracks the guided synthetic qualification and provider dashboard, live account verification, the outstanding native GUI checks, and aggregate cgroup isolation. Keep broader desktop activation and Phase 4 behind separate review.
+
+## Phase 4 offline checkpoint
+
+Bounded repository metadata retrieval, six mock task modes, disposable multi-file repair and rollback, provider retry diagnostics, desktop inspection, local Git history and extension manifest validation are implemented. Remaining Phase 4 work includes parser-backed cross-file references, more complete live capability measurements, native desktop acceptance, real approved command/test and edit flows after host qualification, and brokered MCP dispatch after its own security review.
+
+Phase 5 candidate scope after Phase 4 review: qualify a live synthetic provider and native desktop build on the target laptop, measure representative workloads, and add a separately reviewed sandboxed edit-and-test pilot on disposable repositories. Plan signed packages and broader integrations only after those evidence gates pass.
+
+The Phase 4 feature branch includes parser-backed retrieval, a built-in MCP inventory tool, approval-gated disposable Git operations and Linux test packaging. The Phase 5 release gate still requires target Ubuntu native installation and upgrade acceptance, aggregate cgroup evidence, a successful authorized synthetic provider probe, and review of the external MCP and real-workspace mutation boundaries. Keep those capabilities disabled during the packaging pilot.

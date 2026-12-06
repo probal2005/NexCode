@@ -1,4 +1,5 @@
 import { Fault, fields, string } from './core.js'
+import type { TaskMode } from './intelligence.js'
 import type { Call } from './providers.js'
 import type { Workspace } from './workspace.js'
 
@@ -11,9 +12,15 @@ export interface ControlledExecution {
 }
 
 export class ReadBroker {
-  constructor(private readonly workspace: Workspace) {}
+  constructor(private readonly workspace: Workspace,
+    private readonly context?: (goal: string, signal: AbortSignal) => Promise<unknown>,
+    private readonly mode?: TaskMode) {}
 
   validate(call: Call) {
+    if (this.mode && ((call.name === 'git' && !['review', 'debug', 'agent'].includes(this.mode)) ||
+        (call.name === 'search' && !['ask', 'review', 'debug', 'agent'].includes(this.mode)))) {
+      throw new Fault('PERMISSION', 'Read tool is unavailable in this task mode')
+    }
     switch (call.name) {
       case 'map': case 'git': fields(call.arguments, []); return
       case 'read': string(fields(call.arguments, ['path']).path, 512); return
@@ -26,7 +33,7 @@ export class ReadBroker {
     this.validate(call)
     signal.throwIfAborted()
     switch (call.name) {
-      case 'map': return this.workspace.map(goal, signal)
+      case 'map': return this.context ? this.context(goal, signal) : this.workspace.map(goal, signal)
       case 'git': return this.workspace.gitInfo(signal)
       case 'search': return this.workspace.search(string(fields(call.arguments, ['query']).query, 120), signal)
       case 'read': {

@@ -1,5 +1,8 @@
+export type TaskMode = 'ask' | 'plan' | 'review' | 'edit' | 'agent' | 'debug'
+export type GitHistory = { repository: boolean; branch: string | null; commits: { id: string; time: number; subject: string }[] }
 export type SessionState = 'queued' | 'planning' | 'tool' | 'verification' | 'paused' | 'failed' | 'completed'
 export type Session = { id: string; goal: string; state: SessionState; inference?: 'mock' | 'qualified'; answer?: string;
+  mode?: TaskMode; plan?: { id: number; title: string; dependsOn: number[] }[];
   turns: { role: string; text: string; call?: { name: string } }[] }
 export type SessionSummary = Pick<Session, 'id' | 'state'> & { goal?: string; inference?: Session['inference'] }
 export type Activity = { version: 1; session: string; sequence: number; type: 'state' | 'delta' | 'tool' | 'route' | 'result';
@@ -12,7 +15,7 @@ export type Quotas = { accounts: { provider?: string; used: number; requestLimit
   windows: { provider: string; unit: string; used: number; ceiling: number; remaining: number; reset: number }[];
   history: { provider: string; observed: number; reportedTokens: number | null }[] }
 export type Routing = { provider: string; model: string; outcome: string; reasons?: string[]; observed: number; latencyMs?: number }
-export type Review = { state: 'approval' | 'complete'; attempts: number; events: string[];
+export type Review = { state: 'approval' | 'complete' | 'rolled-back'; attempts: number; events: string[];
   preview?: { id: string; digest: string; changes: { path: string; diff: string }[] }; diff?: string[] }
 export type GitInfo = { repository: boolean; revision?: string | null; staged?: { path: string; status: string }[];
   worktree?: { path: string; status: string }[]; untracked?: string[]; worktreePartial?: boolean }
@@ -21,6 +24,9 @@ export interface Methods {
   'v1.inventory': [object, string[]]
   'v1.read': [{ path: string }, string]
   'v1.search': [{ query: string }, { matches: { path: string; lines: string[] }[]; truncated: boolean }]
+  'v2.mcp.tools': [object, { tools: { name: string; description: string }[] }]
+  'v2.git.history': [object, GitHistory]
+  'v2.agent.task': [{ goal: string; mode: TaskMode }, Session]
   'v1.git': [object, GitInfo]
   'v1.diff': [{ path: string }, string]
   'v1.diff.worktree': [{ path: string }, string]
@@ -31,6 +37,7 @@ export interface Methods {
   'v1.cancel': [{ id: string }, { cancelled: boolean }]
   'v1.trust.list': [object, { id: string; revoked: number }[]]
   'v1.diagnostics': [object, { checks: Check[] }]
+  'v2.rehearsal.rollback': [object, Review]
   'v1.rehearsal.start': [object, Review]
   'v1.rehearsal.approve': [{ digest: string }, Review]
   'v2.providers.catalog': [object, Catalog]
@@ -102,10 +109,10 @@ export class EngineClient {
       if (!connection) { reject(new Error('Open or reconnect a workspace first')); return }
       const timer = setTimeout(() => {
         this.fail(id, new Error('Engine request timed out. Reconnect to recover the session.'))
-        if (method === 'v1.plan' || method === 'v1.resume') {
+        if (method === 'v2.agent.task' || method === 'v1.plan' || method === 'v1.resume') {
           void this.transport.send(connection.generation, `desktop-${++this.#next}`, 'v1.cancel', { id }).catch(() => {})
         }
-      }, method === 'v1.plan' || method === 'v1.resume' ? 120000 : 30000)
+      }, method === 'v2.agent.task' || method === 'v1.plan' || method === 'v1.resume' ? 120000 : 30000)
       this.#pending.set(id, { resolve: value => resolve(value as Methods[K][1]), reject, notify, timer, lastSequence: 0 })
       void this.transport.send(connection.generation, id, method, params).catch(() =>
         this.fail(id, new Error('The engine rejected the desktop request. Reconnect if the problem persists.')))
