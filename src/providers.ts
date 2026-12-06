@@ -1,3 +1,4 @@
+import type { TaskMode } from './intelligence.js'
 import { classifyTask, scoreRoute } from './routing.js'
 import type { CandidateSignals, RouteWeights, TaskKind } from './routing.js'
 import { profiles } from './catalog.js'
@@ -155,7 +156,7 @@ export class Router {
 export class MockProvider implements Provider {
   readonly kind = 'mock'
   readonly model = { id: 'deterministic', tools: true, contextBytes: 16000 }
-  constructor(readonly id = 'mock') {}
+  constructor(readonly id = 'mock', private readonly mode?: TaskMode) {}
   async discover(signal: AbortSignal) { signal.throwIfAborted(); return [this.model] }
   async *stream(_model: string, turns: readonly Turn[], _max: number, signal: AbortSignal): AsyncIterable<ProviderEvent> {
     signal.throwIfAborted()
@@ -168,14 +169,19 @@ export class MockProvider implements Provider {
       const path = evidence.instructions?.[0] ?? evidence.relevant?.[0]
       if (path) yield { type: 'call', call: { id: 'read', name: 'read', arguments: { path } } }
       else yield { type: 'delta', text: 'No readable source files were found in the bounded inventory.' }
+    } else if (last.id.endsWith('-read') && this.mode && ['review', 'debug', 'agent'].includes(this.mode)) {
+      yield { type: 'call', call: { id: 'git', name: 'git', arguments: {} } }
     } else {
       const mapped = turns.find(turn => turn.role === 'tool' && turn.id.endsWith('-map'))
       const evidence = mapped?.role === 'tool' ? JSON.parse(mapped.text) as { relevant?: string[] } : {}
-      const read = JSON.parse(last.text) as { path?: string; unavailable?: boolean }
+      const readTurn = turns.findLast(turn => turn.role === 'tool' && turn.id.endsWith('-read'))
+      const read = JSON.parse(readTurn?.role === 'tool' ? readTurn.text : last.text) as { path?: string; unavailable?: boolean }
+      const git = last.id.endsWith('-git') ? JSON.parse(last.text) as { repository?: boolean; worktree?: unknown[] } : undefined
+      const suffix = git?.repository ? ` Visible Git worktree changes: ${git.worktree?.length ?? 0}.` : ''
       const paths = evidence.relevant?.slice(0, 3).join(', ') ?? ''
       yield { type: 'delta', text: read.unavailable ?
         'The selected file became unavailable. Recheck workspace evidence before planning changes.' :
-        `Evidence reviewed: ${read.path}. Candidate files: ${paths}. Trace the requested behavior, identify adjacent tests, and propose a bounded change for review.` }
+        `Evidence reviewed: ${read.path}. Candidate files: ${paths}. Trace the requested behavior, identify adjacent tests, and propose a bounded change for review.${suffix}` }
     }
     yield { type: 'end', usage: 30 }
   }
@@ -215,7 +221,8 @@ export class CompatibleCandidate implements Provider {
     }
     if (!response.ok || response.redirected) {
       await response.body?.cancel()
-      if ([401, 403].includes(response.status)) throw new Fault('AUTH', 'Provider refused authentication or scope')
+      if (response.status === 401) throw new Fault('AUTH', 'Provider refused authentication: check token validity and Bearer credentials (HTTP 401)')
+      if (response.status === 403) throw new Fault('AUTH', 'Provider refused scope: check account binding and endpoint permissions (HTTP 403)')
       if (response.status === 402) throw new Fault('BILLING', 'Provider refused request on billing grounds')
       throw new Fault('PROVIDER', 'Provider API response refused')
     }

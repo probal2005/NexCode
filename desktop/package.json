@@ -10,6 +10,8 @@
     "lint": "eslint src test scripts",
     "test": "node --test test/*.test.ts",
     "tauri": "tauri",
+    "package:deb": "NEXCODE_REQUIRE_BUNDLED_NODE=1 tauri build --bundles deb",
+    "package:linux": "NEXCODE_REQUIRE_BUNDLED_NODE=1 tauri build --bundles deb,appimage",
     "engine": "node scripts/stage-engine.mjs",
     "test:browser": "playwright test"
   },

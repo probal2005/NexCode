@@ -51,6 +51,9 @@ const ALLOWED: &[&str] = &[
     "v1.read",
     "v1.search",
     "v1.git",
+    "v2.git.history",
+    "v2.agent.task",
+    "v2.mcp.tools",
     "v1.diff",
     "v1.diff.worktree",
     "v1.sessions",
@@ -62,6 +65,7 @@ const ALLOWED: &[&str] = &[
     "v1.trust.list",
     "v1.rehearsal.start",
     "v1.rehearsal.approve",
+    "v2.rehearsal.rollback",
     "v2.providers.catalog",
     "v2.providers.models",
     "v2.providers.quotas",
@@ -97,7 +101,12 @@ fn spawn_engine(
     if !entry.is_file() || !resources.join("workspace-reader").is_file() {
         return Err("NexCode engine resources are missing".into());
     }
-    let node = node_binary()?;
+    let bundled_node = resources.join("node");
+    let node = if bundled_node.is_file() {
+        bundled_node
+    } else {
+        node_binary()?
+    };
     let version = Command::new(&node)
         .arg("--version")
         .env_clear()

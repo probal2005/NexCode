@@ -186,6 +186,30 @@ export class Workspace {
     } finally { await rm(scratch, { recursive: true, force: true }) }
   }
 
+  async stagedPaths(signal: AbortSignal) {
+    if (!await this.hasGit(signal)) return []
+    const result = await this.git(['diff', '--cached', '--name-only', '-z', '--no-ext-diff', '--no-textconv',
+      '--ignore-submodules=all', '--'], signal)
+    return result.code === 0 ? result.output.split('\0').filter(allowedPath) : []
+  }
+
+  async gitHistory(signal: AbortSignal) {
+    if (!await this.hasGit(signal)) return { repository: false, branch: null, commits: [] }
+    const branch = await this.git(['symbolic-ref', '--quiet', '--short', 'HEAD'], signal, 4096)
+    const head = await this.git(['rev-parse', '--verify', 'HEAD'], signal, 4096)
+    if (head.code !== 0) return { repository: true, branch: branch.code === 0 ? branch.output.trim() : null, commits: [] }
+    const history = await this.git(['log', '-16', '--no-show-signature', '--no-notes',
+      '--format=%H%x00%ct%x00%s', '-z', 'HEAD', '--'], signal, 16384)
+    if (history.code !== 0) throw new Fault('WORKSPACE', 'Git history unavailable')
+    const fields = history.output.split('\0')
+    const commits = []
+    for (let i = 0; i + 2 < fields.length; i += 3) {
+      if (!/^[a-f0-9]{40,64}$/.test(fields[i])) continue
+      commits.push({ id: fields[i], time: Number(fields[i + 1]) * 1000, subject: fields[i + 2].slice(0, 240) })
+    }
+    return { repository: true, branch: branch.code === 0 ? branch.output.trim() : null, commits }
+  }
+
   async gitInfo(signal?: AbortSignal) {
     // Plumbing only. Git must not run worktree filters to compute status.
     if (!await this.hasGit(signal)) return { repository: false as const }

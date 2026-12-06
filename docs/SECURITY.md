@@ -109,3 +109,17 @@ The Phase 3 desktop lockfile also updated within the existing Vite major to Vite
 The terminal wizard keeps API credentials and issuer passphrases out of the desktop renderer, JSON-RPC, command arguments and logs. It checks exact model, account, scope, approval and trust before network access, and uses the existing account quota ledger. New key and permit files are exclusive and private. The only added desktop trust operation lists issuer fingerprints and revocation flags. Paid inference, workspace mutation and arbitrary terminal execution remain gated.
 
 Aggregate resource isolation needs an independently delegated cgroup v2 subtree. Verify availability and delegation before designing a disposable qualification fixture. A prospective broker needs to start workloads within the assigned cgroup before user code runs, cap `memory.max`, `pids.max` and `cpu.max`, keep cgroup control files inaccessible inside the sandbox, and verify accounting and teardown using `cgroup.events` and `cgroup.kill`. Per-process limits and successful Bubblewrap teardown do not establish those properties. The cloud cgroup v2 mount is read-only. The physical host delegation and aggregate fixture are pending. [Kernel cgroup v2 reference](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+
+## Phase 4 gates
+
+The new task and context methods use the existing bounded workspace reader. Mode switching does not grant capabilities. The FTS index persists identifiers, relative imports and paths only, with a content hash for each sampled file. Repository source, identifiers and AGENTS.md text are untrusted. SQLite schema version 9 is used for this index. Use a separate state directory for cross-version testing, since a Phase 3 binary expects version 8.
+
+Rollback affects only the explicitly approved in-memory rehearsal fixture. Git history uses fixed local read-only plumbing. Extension manifest inspection cannot start a process, connect to MCP, write a file, or issue a grant.
+
+The cloud cgroup v2 mount exposes CPU, memory and process controllers but is read-only. Qualification still requires a delegated local subtree, aggregate workload tests and verified teardown. A successful native build, per-process test or disposable repair does not open production execution.
+
+### Phase 4 completion boundary
+
+The Node archive is verified against a pinned official SHA-256. Parser modules are pinned in npm's lockfile, staged from installed dependencies, and invoked only over bounded files read by the native workspace policy. Syntax-based reference matches can be ambiguous and must not authorize edits. The local MCP inventory broker cannot execute commands or contact a network service. The Git rehearsal uses a fresh private repository, explicit approval, fixed commands and fixture-only author identity. There is no workspace mutation or remote Git action exposed by the rehearsal.
+
+The RustSec advisory for `chrono` concerns maintenance. `cargo tree -i chrono` reported no active native Linux reverse dependency in this build, while Cargo.lock still includes it as an optional transitive dependency of `serde_with`. Maintain the locked Tauri dependency set until there is a tested compatible fix.

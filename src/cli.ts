@@ -8,6 +8,10 @@ import { enrollIssuer, localMetadata } from './trust.js'
 import { catalog, discover, installRegistry, publicSources, sourceId } from './catalog.js'
 import { benchmark } from './benchmark.js'
 import { classifyTask, scoreRoute } from './routing.js'
+import { dispatchMcp, LocalMcpBroker } from './mcp.js'
+import { gitRehearsal } from './git-rehearsal.js'
+import { inspectExtension } from './extensions.js'
+import { repositoryContext, taskMode, taskSteps } from './intelligence.js'
 import { doctor } from './doctor.js'
 import { ReadBroker } from './broker.js'
 import { Fault, fields, log, publicFault, string } from './core.js'
@@ -34,12 +38,21 @@ async function invoke(method: string, value: unknown, workspace: Workspace, dire
     case 'v1.diagnostics': fields(value, []); return doctor(workspace.root, path => new Workspace(path), signal)
     case 'v1.providers': fields(value, []); return providerStatus()
     case 'v1.inventory': fields(value, []); return workspace.inventory(signal)
+    case 'v2.mcp.tools': {
+      return dispatchMcp(new LocalMcpBroker(workspace, entry => stderr(JSON.stringify(entry))), 'tools/list', value, signal)
+    }
+    case 'v2.mcp.call': {
+      return await dispatchMcp(new LocalMcpBroker(workspace, entry => stderr(JSON.stringify(entry))), 'tools/call', value, signal)
+    }
+    case 'v2.git.history': fields(value, []); return workspace.gitHistory(signal)
     case 'v1.git': fields(value, []); return workspace.gitInfo(signal)
     case 'v1.diff.worktree': return workspace.worktreeDiff(string(fields(value, ['path']).path, 512), signal)
     case 'v1.diff': return workspace.stagedDiff(string(fields(value, ['path']).path, 512), signal)
     case 'v1.map': return workspace.map(string(fields(value, ['goal']).goal, 2000), signal)
     case 'v1.read': return workspace.read(string(fields(value, ['path']).path, 512), signal)
     case 'v1.search': return workspace.search(string(fields(value, ['query']).query, 120), signal)
+    case 'v2.agent.task':
+    case 'v2.repository.context':
     case 'v2.providers.catalog':
     case 'v2.providers.inspect':
     case 'v2.providers.models':
@@ -67,6 +80,17 @@ async function invoke(method: string, value: unknown, workspace: Workspace, dire
   try {
     if (method.startsWith('v2.')) {
       switch (method) {
+        case 'v2.repository.context':
+          return await repositoryContext(workspace, store, string(fields(value, ['goal']).goal, 2000), signal)
+        case 'v2.agent.task': {
+          const input = fields(value, ['goal', 'mode'])
+          const goal = string(input.goal, 2000)
+          const mode = taskMode(input.mode)
+          const session = store.create(workspace.root, goal, 'mock', mode)
+          const broker = new ReadBroker(workspace, (query, request) => repositoryContext(workspace, store, query, request), mode)
+          const task = await new Agent(store, broker, mockRouter(workspace.root, session.mode)).run(session, emit, signal)
+          return { ...task, plan: taskSteps(mode), execution: 'read-only-mock' }
+        }
         case 'v2.providers.catalog': fields(value, []); return catalog(store)
         case 'v2.providers.inspect':
         case 'v2.providers.models': {
@@ -124,12 +148,18 @@ async function invoke(method: string, value: unknown, workspace: Workspace, dire
       return store.memory(workspace.root, query === undefined ? undefined : string(query, 120))
     }
     if (method === 'v1.memory.delete') return { deleted: store.forget(workspace.root, string(fields(value, ['id']).id, 100)) }
-    if (method === 'v1.session') return store.load(workspace.root, string(fields(value, ['id']).id, 100))
+    if (method === 'v1.session') {
+      const session = store.load(workspace.root, string(fields(value, ['id']).id, 100))
+      return session.mode ? { ...session, plan: taskSteps(session.mode), execution: 'read-only-mock' } : session
+    }
     const session = method === 'v1.plan' ?
       store.create(workspace.root, string(fields(value, ['goal']).goal, 2000)) :
       store.load(workspace.root, string(fields(value, ['id']).id, 100))
     if (session.inference === 'qualified') throw new Fault('QUALIFICATION', 'Resume this session in qualified chat')
-    return await new Agent(store, new ReadBroker(workspace), mockRouter(workspace.root)).run(session, emit, signal)
+    const broker = new ReadBroker(workspace, session.mode ?
+      (query, request) => repositoryContext(workspace, store, query, request) : undefined, session.mode)
+    const task = await new Agent(store, broker, mockRouter(workspace.root, session.mode)).run(session, emit, signal)
+    return task.mode ? { ...task, plan: taskSteps(task.mode), execution: 'read-only-mock' } : task
   } finally { store.close() }
 }
 
@@ -140,6 +170,11 @@ async function rpc(workspace: Workspace, directory: string, processSignal: Abort
       fields(params, [])
       rehearsal = new CodingRehearsal()
       return rehearsal.status()
+    }
+    if (method === 'v2.rehearsal.rollback') {
+      fields(params, [])
+      if (!rehearsal) throw new Fault('STATE', 'Start a disposable rehearsal first')
+      return rehearsal.rollback(signal)
     }
     if (method === 'v1.rehearsal.approve') {
       const digest = string(fields(params, ['digest']).digest, 64)
@@ -217,6 +252,9 @@ async function rpc(workspace: Workspace, directory: string, processSignal: Abort
 }
 
 const methods: Record<string, { method: string; argument?: string }> = {
+  'mcp-tools': { method: 'v2.mcp.tools' },
+  'git-history': { method: 'v2.git.history' },
+  'repo-context': { method: 'v2.repository.context', argument: 'goal' },
   catalog: { method: 'v2.providers.catalog' }, 'provider-inspect': { method: 'v2.providers.inspect', argument: 'id' },
   'model-list': { method: 'v2.providers.models', argument: 'id' }, discover: { method: 'v2.providers.discover', argument: 'source' },
   'discovery-history': { method: 'v2.providers.discoveryHistory' }, 'registry-history': { method: 'v2.registry.history' },
@@ -235,14 +273,14 @@ const methods: Record<string, { method: string; argument?: string }> = {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true, options: {
-      workspace: { type: 'string', short: 'w' }, 'data-dir': { type: 'string' },
+      workspace: { type: 'string', short: 'w' }, mode: { type: 'string' }, 'data-dir': { type: 'string' },
       'trust-key': { type: 'string' }, events: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }
     }
   })
   const [command, argument, ...extra] = positionals
   if (!command || values.help || command === 'help') {
     write('Usage: nexcode [--workspace DIR] [--data-dir DIR] [--events] COMMAND [ARG]')
-    write('Commands: doctor, verify-local, verify-edits, verify-sandbox, chat, trust-add, trust-list, trust-revoke, provider-status, quota, sessions, inventory, git, diff, diff-worktree, map, read, search, plan, resume, session, memory-list, memory-add, memory-delete, rpc')
+    write('Commands: task, repo-context, git-history, git-rehearse, mcp-tools, mcp-call, extension-inspect, doctor, verify-local, verify-edits, verify-sandbox, chat, trust-add, trust-list, trust-revoke, provider-status, quota, sessions, inventory, git, diff, diff-worktree, map, read, search, plan, resume, session, memory-list, memory-add, memory-delete, rpc')
     write('Provider commands: catalog, provider-inspect, model-list, discover, discovery-history, registry-install, registry-history, route-explain, route-history, quota-details, benchmark, benchmark-history')
     return
   }
@@ -292,6 +330,25 @@ async function main() {
     }
     if (command === 'chat') return await chat(workspace, directory, values['trust-key'], controller.signal)
     if (command === 'rpc') return await rpc(workspace, directory, controller.signal)
+    if (command === 'git-rehearse') {
+      json(await gitRehearsal(argument, controller.signal))
+      return
+    }
+    if (command === 'mcp-call') {
+      json(await invoke('v2.mcp.call', { name: string(argument, 64), arguments: {} }, workspace, directory,
+        controller.signal, () => {}))
+      return
+    }
+    if (command === 'extension-inspect') {
+      json(inspectExtension(JSON.parse(localMetadata(string(argument), workspace.root))))
+      return
+    }
+    if (command === 'task') {
+      const task = await invoke('v2.agent.task', { goal: argument, mode: values.mode ?? 'plan' }, workspace, directory,
+        controller.signal, event => { if (values.events) json(event) })
+      json(task)
+      return
+    }
     const entry = Object.hasOwn(methods, command) ? methods[command] : undefined
     if (!entry || (!entry.argument && argument !== undefined)) throw new Fault('METHOD', 'Unknown command or unexpected argument')
     const args = entry.argument && argument !== undefined ? { [entry.argument]: argument } : {}

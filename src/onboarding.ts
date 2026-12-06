@@ -73,7 +73,10 @@ export async function qualifySynthetic(route: QualifiedRoute, store: Pick<Store,
   const available = quota && Number(quota.reset) > now ?
     Math.min(route.requestLimit, Number(quota.requestLimit)) - Number(quota.used) : route.requestLimit
   if (available < 3 || Number(quota?.cooldown ?? 0) > now) {
-    throw new Fault('QUOTA', 'Three requests must be available before starting qualification')
+    const retryAt = Math.max(Number(quota?.cooldown ?? 0), available < 3 ? Number(quota?.reset ?? 0) : 0)
+    const seconds = Math.max(0, Math.ceil((retryAt - now) / 1000))
+    throw new Fault('QUOTA', route.requestLimit < 3 ? 'The signed permit must allow three requests' :
+      `Three requests must be available before starting qualification. Retry in ${seconds}s (after ${new Date(retryAt).toISOString()}). Check permit expiry before retrying.`)
   }
   const adapter = route.adapter(store, 'synthetic', request)
   const models = await adapter.discover(signal)

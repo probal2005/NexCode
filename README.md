@@ -58,3 +58,16 @@ Use `catalog`, `provider-inspect PROVIDER`, `model-list PROVIDER`, `discover [SO
 The Phase 3 Tauri workbench opens workspaces through a native chooser and uses the existing local engine for read-only plans, diffs, sessions, and provider inspection. See the [Ubuntu prerequisites, launch commands, and smoke checks](docs/DESKTOP.md).
 
 For guided Cloudflare Workers AI or Groq setup, enter `/setup cloudflare` or `/setup groq` in NexCode chat. The wizard supports existing encrypted issuers and synthetic permits, with explicit approval for the fixed probe. [Provider onboarding](docs/PROVIDER_ONBOARDING.md)
+
+## Phase 4 offline workbench
+
+```bash
+npm run build
+node dist/cli.js repo-context 'workspace routing'
+node dist/cli.js --mode review --events task 'Review workspace routing'
+node dist/cli.js git-history
+```
+
+Ask, Plan, Review, Edit proposal, Agent proposal and Debug run against the read-only mock engine. The desktop mirrors the engine state and supports Git history and two diff layouts. The disposable rehearsal lets you inspect and approve a repair batch, then roll it back. See the [Phase 4 acceptance guide](docs/PHASE4_ACCEPTANCE.md) and [provider setup](docs/PROVIDER_ONBOARDING.md).
+
+[Linux test packaging](docs/LINUX_PACKAGING.md) bundles a checksum-pinned Node runtime and Tree-sitter assets. Use `node dist/cli.js git-rehearse` to inspect the temporary-repository workflow and rerun it with the printed approval digest. `node dist/cli.js mcp-tools` lists the fixed built-in broker, and `mcp-call workspace_inventory` invokes its read-only tool.

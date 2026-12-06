@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Activity as ActivityIcon, ArrowUp, ChevronDown, CircleHelp, FileCode2, FolderOpen, GitBranch, GitCompareArrows, History, Layers3, ListChecks, LockKeyhole, Menu, Moon, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, Square, Sun, Terminal, X } from 'lucide-react'
 import { EngineClient } from './protocol.ts'
-import type { Activity, BridgeTransport, Catalog, Check, GitInfo, Model, Quotas, Review, Routing, Session, SessionSummary } from './protocol.ts'
+import type { Activity, BridgeTransport, Catalog, Check, GitInfo, Model, Quotas, Review, Routing, Session, SessionSummary, TaskMode, GitHistory } from './protocol.ts'
 const Editor = lazy(async () => ({ default: (await import('./Editor.tsx')).Editor }))
 
 type Panel = 'Activity' | 'Editor' | 'Diff' | 'Terminal' | 'Providers' | 'Security'
@@ -14,12 +14,47 @@ const tabs: { name: Panel; icon: typeof ActivityIcon }[] = [
   { name: 'Activity', icon: ActivityIcon }, { name: 'Editor', icon: FileCode2 }, { name: 'Diff', icon: GitCompareArrows },
   { name: 'Terminal', icon: Terminal }, { name: 'Providers', icon: Layers3 }, { name: 'Security', icon: ShieldCheck }
 ]
+const taskModes: { id: TaskMode; label: string }[] = [
+  { id: 'ask', label: 'Ask' }, { id: 'plan', label: 'Plan' }, { id: 'review', label: 'Review' },
+  { id: 'edit', label: 'Edit proposal' }, { id: 'agent', label: 'Agent proposal' }, { id: 'debug', label: 'Debug' }
+]
 const starter = ['Map the architecture', 'Review security boundaries', 'Find the test entry points']
 
 function Diff({ diff }: { diff: string }) {
   return <pre className="diff-code" tabIndex={0} aria-label="Unified diff">{diff.split('\n').map((line, i) =>
     <span key={i} className={line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@') ? 'diff-head' :
       line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-del' : undefined}>{line || ' '}{'\n'}</span>)}</pre>
+}
+
+function SplitDiff({ diff }: { diff: string }) {
+  const rows: { before: string; after: string; changed?: boolean }[] = []
+  const lines = diff.trimEnd().split('\n')
+  let hunk = false
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index]
+    if (line.startsWith('@@')) hunk = true
+    if (!hunk || !/^[+-]/.test(line)) {
+      rows.push({ before: line, after: line })
+      index++
+      continue
+    }
+    const before: string[] = []
+    const after: string[] = []
+    while (index < lines.length && /^[+-]/.test(lines[index])) {
+      const changed = lines[index++]
+      ;(changed[0] === '-' ? before : after).push(changed)
+    }
+    for (let row = 0; row < Math.max(before.length, after.length); row++) {
+      rows.push({ before: before[row] ?? '', after: after[row] ?? '', changed: true })
+    }
+  }
+  return <div className="split-diff" role="region" aria-label="Side-by-side diff" tabIndex={0}>
+    <strong>Before</strong><strong>After</strong>
+    {rows.map((row, index) => <div className="split-row" key={index}>
+      <code className={row.changed && row.before ? 'diff-del' : undefined}>{row.before || ' '}</code>
+      <code className={row.changed && row.after ? 'diff-add' : undefined}>{row.after || ' '}</code>
+    </div>)}
+  </div>
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
@@ -34,6 +69,9 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const [error, setError] = useState('')
   const [files, setFiles] = useState<string[]>([])
   const [sessions, setSessions] = useState<SessionSummary[]>([])
+  const [taskMode, setTaskMode] = useState<TaskMode>('plan')
+  const [gitHistory, setGitHistory] = useState<GitHistory>()
+  const [loadingGit, setLoadingGit] = useState(false)
   const [git, setGit] = useState<GitInfo>()
   const [panel, setPanel] = useState<Panel>('Activity')
   const [browse, setBrowse] = useState<BrowserTab>('Files')
@@ -45,6 +83,8 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const [text, setText] = useState('')
   const [activities, setActivities] = useState<Activity[]>([])
   const [busy, setBusy] = useState('')
+  const [openFiles, setOpenFiles] = useState<string[]>([])
+  const [splitDiff, setSplitDiff] = useState(false)
   const [file, setFile] = useState('')
   const [contents, setContents] = useState('')
   const [draft, setDraft] = useState('')
@@ -57,6 +97,8 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const [provider, setProvider] = useState('')
   const [models, setModels] = useState<Model[]>([])
   const [model, setModel] = useState('')
+  const [quotaNow, setQuotaNow] = useState(Date.now)
+  const [tools, setTools] = useState<{ name: string; description: string }[]>()
   const [quotas, setQuotas] = useState<Quotas>()
   const [setupOpen, setSetupOpen] = useState(false)
   const [issuers, setIssuers] = useState<{ id: string; revoked: number }[]>([])
@@ -90,8 +132,8 @@ export function App({ transport }: { transport: BridgeTransport }) {
       if (!opened) return
       editorRequest.current++; diffRequest.current++
       setPath(opened.workspace); setSession(undefined); setObjective(''); setText(''); setActivities([])
-      setFiles([]); setSessions([]); setFile(''); setContents(''); setDraft(''); setScratch(false)
-      setDiff(undefined); setReview(undefined); setChecks([]); setGit(undefined)
+      setFiles([]); setSessions([]); setOpenFiles([]); setFile(''); setContents(''); setDraft(''); setScratch(false)
+      setDiff(undefined); setReview(undefined); setChecks([]); setTools(undefined); setGit(undefined); setGitHistory(undefined)
       setCatalog(undefined); setProvider(''); setQuotas(undefined); setRoutes([]); setIssuers([]); setSetupOpen(false)
       const tree = await client.request('v1.inventory', {}).promise
       setFiles(tree)
@@ -127,6 +169,12 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const clearThread = () => {
     setSession(undefined); setObjective(''); setText(''); setActivities([]); setGoal('')
   }
+  useEffect(() => {
+    if (panel !== 'Providers') return
+    const timer = window.setInterval(() => setQuotaNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [panel])
+
   const run = async (resume?: Session, prompt?: string) => {
     if (busy || !connected) return
     const value = (prompt ?? goal).trim()
@@ -141,7 +189,7 @@ export function App({ transport }: { transport: BridgeTransport }) {
         entry.type === 'state' ? `Agent state: ${entry.data.state}` : `Read-only tool: ${entry.data.name}`])
     }
     const request = resume ? client.request('v1.resume', { id: resume.id }, listener) :
-      client.request('v1.plan', { goal: value }, listener)
+      client.request('v2.agent.task', { goal: value, mode: taskMode }, listener)
     setBusy(request.id)
     try { setSession(await request.promise) }
     catch (reason) { report(reason) }
@@ -162,6 +210,7 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const openFile = async (name: string) => {
     const sequence = ++editorRequest.current
     diffRequest.current++
+    setOpenFiles(old => old.includes(name) ? old : [...old.slice(-7), name])
     setFile(name); setContents(''); setDraft(''); setScratch(false); setDiff(undefined); setPanel('Editor'); setNav(false)
     try {
       const data = await client.request('v1.read', { path: name }).promise
@@ -281,6 +330,10 @@ export function App({ transport }: { transport: BridgeTransport }) {
                   <div className="activity-line" key={item.sequence}><ActivityIcon size={14} />{item.type === 'tool' ? `Workspace tool · ${item.data.name}` : `Provider · ${item.data.provider}`}</div>)}
                 {session?.turns.filter(turn => turn.role === 'assistant' && turn.call).map((turn, index) =>
                   !activities.length && <div className="activity-line" key={index}><ActivityIcon size={14} />Workspace tool · {turn.call?.name}</div>)}
+                {session?.plan && <section aria-label="Task outline">
+                  <h3>{taskModes.find(item => item.id === session.mode)?.label} outline</h3>
+                  <ol>{session.plan.map(step => <li key={step.id}>{step.title}</li>)}</ol>
+                </section>}
                 {answer && <p aria-live="polite" className="answer">{answer}</p>}
                 {busy && <div role="status" className="activity-line"><span className="pulse" />{taskState ? display(taskState) : 'Starting task'}</div>}
                 {recoverable && <button className="secondary" disabled={!!busy || !connected || session.inference === 'qualified'} onClick={() => void run(session)}><RefreshCw size={15} /> Resume session</button>}
@@ -295,6 +348,10 @@ export function App({ transport }: { transport: BridgeTransport }) {
               }} />
               <div className="composer-bar">
                 <button type="button" className="model-button" onClick={() => showPanel('Providers')}><Layers3 size={15} /> Deterministic mock <ChevronDown size={13} /></button>
+                <select aria-label="Task mode" value={taskMode} disabled={!!busy}
+                  onChange={event => setTaskMode(event.target.value as TaskMode)}>
+                  {taskModes.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
                 <span className="composer-spacer" />
                 {busy ? <button type="button" className="submit" aria-label="Cancel task" onClick={() => void client.request('v1.cancel', { id: busy }).promise.catch(report)}><Square size={16} /></button> :
                   <button type="submit" className="submit" aria-label="Send task" disabled={!connected || !!connecting || !goal.trim()}><ArrowUp size={19} /></button>}
@@ -307,6 +364,10 @@ export function App({ transport }: { transport: BridgeTransport }) {
 
         {panel === 'Editor' && <section className="panel">
           <div className="panel-head"><div><h1>Editor</h1><p>{file || 'Select a workspace file to inspect.'}</p></div>{file && <button className="secondary" onClick={() => { setDraft(contents); setScratch(!scratch) }}>{scratch ? 'Discard scratch' : 'Scratch copy'}</button>}</div>
+          {openFiles.length > 0 && <div className="segments editor-tabs" role="group" aria-label="Open files">
+            {openFiles.map(path => <button type="button" key={path} title={path} aria-pressed={path === file}
+              onClick={() => { if (path !== file) void openFile(path) }}>{basename(path)}</button>)}
+          </div>}
           {file && <><Notice>{scratch ? 'Scratch changes stay in memory and cannot write to the workspace.' : 'Workspace source is read-only.'}</Notice>
             <Suspense fallback={<p role="status" className="muted">Loading editor…</p>}><Editor text={scratch ? draft : contents} onChange={value => { if (scratch) setDraft(value) }} editable={scratch} label={scratch ? 'Scratch editor' : 'Code inspection'} /></Suspense>
             <button className="secondary" onClick={() => showPanel('Diff')}><GitCompareArrows size={16} /> Inspect Git diff</button></>}
@@ -314,13 +375,29 @@ export function App({ transport }: { transport: BridgeTransport }) {
 
         {panel === 'Diff' && <section className="panel">
           <div className="panel-head"><div><h1>Diff review</h1><p>{file || 'Select a file to inspect its Git diff.'}</p></div></div>
+          <button type="button" className="secondary" disabled={!connected || loadingGit} onClick={() => {
+            setLoadingGit(true)
+            void client.request('v2.git.history', {}).promise.then(setGitHistory).catch(report).finally(() => setLoadingGit(false))
+          }}><History size={16} /> {loadingGit ? 'Loading history…' : 'Load Git history'}</button>
+          {gitHistory && <section aria-label="Git history">
+            <h2>{gitHistory.repository ? gitHistory.branch ?? 'Detached HEAD' : 'No Git repository'}</h2>
+            {gitHistory.commits.map(commit => <p key={commit.id}><code>{commit.id.slice(0, 8)}</code> {commit.subject}</p>)}
+          </section>}
           <Notice>Workspace edits require filesystem qualification. Approval is available for the disposable rehearsal.</Notice>
           {file && <><div className="segments">{(['worktree', 'staged'] as const).map(mode => <button key={mode} aria-pressed={kind === mode} onClick={() => void readDiff(mode)}>{mode === 'worktree' ? 'Working tree' : 'Staged'}</button>)}</div>
-            {diff ? <Diff diff={diff} /> : diff === '' ? <p className="muted">No changes in this view.</p> : null}</>}
+            {diff && <button type="button" className="secondary" aria-pressed={splitDiff}
+              onClick={() => setSplitDiff(split => !split)}>Side-by-side diff</button>}
+            {diff ? (splitDiff ? <SplitDiff diff={diff} /> : <Diff diff={diff} />) : diff === '' ? <p className="muted">No changes in this view.</p> : null}</>}
           <div className="panel-head subsection"><div><h2>Approval rehearsal</h2><p>The engine applies approved changes to an in-memory fixture.</p></div>
             <button className="secondary" disabled={!connected || reviewing} onClick={() => void rehearse()}>Start rehearsal</button></div>
           {review?.preview && <>{review.preview.changes.map(change => <Diff key={change.path} diff={change.diff} />)}
             <button className="primary" disabled={reviewing} onClick={() => void rehearse(review.preview?.digest)}>Approve fixture change</button></>}
+          {review && review.attempts > 0 && review.state !== 'rolled-back' &&
+            <button type="button" className="secondary" disabled={!connected || reviewing} onClick={() => {
+              setReviewing(true)
+              void client.request('v2.rehearsal.rollback', {}).promise.then(setReview).catch(report).finally(() => setReviewing(false))
+            }}>Rollback fixture checkpoints</button>}
+          {review?.state === 'rolled-back' && <p role="status">Fixture checkpoints rolled back.</p>}
           {review?.state === 'complete' && <><p role="status">Rehearsal completed after {review.attempts} approved changes.</p>{review.diff?.map(value => <Diff key={value} diff={value} />)}</>}
         </section>}
 
@@ -360,9 +437,17 @@ export function App({ transport }: { transport: BridgeTransport }) {
               <p className="muted">No issuers recorded in this state store.</p>}
           </section>}
           <h2>Account quotas</h2>
-          {quotas?.accounts.length ? quotas.accounts.map((row, index) => <div key={index} className="data-row"><b>{row.provider ?? 'Account'}</b><span>{row.used} / {row.requestLimit} requests</span><small>{row.cooldown > Date.now() ? `Cooling down until ${time(row.cooldown)}` : `Resets ${time(row.reset)}`} · {row.reportedLifetimeTokens ?? 0} reported lifetime tokens</small></div>) :
+          {quotas?.accounts.length ? quotas.accounts.map((row, index) => <div key={index} className="data-row"><b>{row.provider ?? 'Account'}</b><span>{row.reset > quotaNow ? row.used : 0} / {row.requestLimit} requests</span><small>{row.cooldown > quotaNow ? `Cooldown: ${Math.ceil((row.cooldown - quotaNow) / 1000)}s` :
+            row.reset > quotaNow ? `Resets in ${Math.ceil((row.reset - quotaNow) / 1000)}s` : 'Window expired' } · {row.reportedLifetimeTokens ?? 0} reported lifetime tokens</small></div>) :
             <p className="muted">No account usage recorded in this state store.</p>}
           {quotas?.windows.map((row, index) => <div key={index} className="data-row"><b>{row.provider}</b><span>{row.remaining} / {row.ceiling} {row.unit} remaining</span><small>{time(row.reset)}</small></div>)}
+          <h2>Local tools</h2>
+          <p className="muted">External MCP servers require an isolated connector. The built-in broker only grants workspace inventory.</p>
+          <button type="button" className="secondary" disabled={!connected} onClick={() =>
+            void client.request('v2.mcp.tools', {}).promise.then(result => setTools(result.tools)).catch(report)}>
+            Inspect built-in tools
+          </button>
+          {tools?.map(tool => <p key={tool.name}><code>{tool.name}</code> · {tool.description}</p>)}
           <h2>Routing activity</h2>
           {routes.length ? routes.slice(0, 20).map((row, index) => <div key={index} className="data-row"><b>{row.provider} · {row.model}</b><span>{display(row.outcome)}</span><small>{row.reasons?.join(', ') || (row.latencyMs === undefined ? time(row.observed) : `${row.latencyMs} ms`)}</small></div>) :
             <p className="muted">No routing activity loaded.</p>}

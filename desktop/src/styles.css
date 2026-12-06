@@ -162,3 +162,11 @@ small { color: var(--muted); font-size: 12px; }
 .muted { color: var(--muted); font-size: 12px; margin: 8px 0; }
 @media(max-width:1050px) { .layout { grid-template-columns: 208px minmax(0,1fr); } .inspector { display: none; } .branding { min-width:185px; } }
 @media(max-width:720px) { .layout { display: block; position: relative; } .main { height: 100%; } .sidebar { display: none; } .sidebar.visible { display: flex; position: absolute; z-index: 5; inset: 0 auto 0 0; width: 215px; box-shadow: 10px 0 30px #0005; } .mobile-nav { display:grid; } .branding { min-width:0; } .topbar { padding: 0 9px; gap: 8px; } .top-context { display:none; } .top-actions { gap: 4px; } .work-tabs { padding: 0 8px; } .work-tabs button { padding: 0 6px; } .connection { font-size: 11px; } }
+
+.editor-tabs { max-width: 100%; margin-bottom: 10px; overflow-x: auto; }
+.editor-tabs button { flex-shrink: 0; }
+.split-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; }
+.split-row { display: contents; }
+.split-diff strong, .split-diff code { padding: 2px 8px; border-inline-end: 1px solid var(--line-soft); }
+.split-diff strong { position: sticky; top: 0; background: var(--raised); }
+.split-diff code { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--mono); }

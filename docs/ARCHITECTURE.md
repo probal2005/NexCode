@@ -48,3 +48,29 @@ A credential-free discovery scan feeds review proposals. Signed metadata is inst
 ## Phase 3 desktop client
 
 The Tauri 2 process owns a generation-scoped, framed stdio connection to the same headless engine. The React client is a typed presenter for workspace data, agent events, provider metadata and diagnostics. It does not route inference. The bridge allows the existing read-only RPCs plus fixed diagnostics and a connection-scoped in-memory rehearsal. Credentials, general commands and workspace writes remain outside the bridge. [Desktop architecture and verification](DESKTOP.md)
+
+## Phase 4 offline workbench
+
+```mermaid
+flowchart LR
+  Desktop[Tauri workbench] --> Bridge[Allowlisted Rust IPC]
+  Bridge --> Engine[Versioned stdio engine]
+  CLI[CLI] --> Engine
+  Engine --> Agent[Bounded mock task loop]
+  Agent --> Broker[Read-only tool broker]
+  Broker --> Native[Descriptor-bound workspace reader]
+  Broker --> Index[Bounded symbol and import extraction]
+  Index --> SQLite[Private SQLite FTS5 and task checkpoints]
+  Agent --> SQLite
+  Engine --> Rehearsal[Disposable approval and rollback overlay]
+  CLI --> Wizard[Separate qualification wizard]
+  Wizard --> Gate[Signed permit and quota ledger]
+```
+
+Phase 4 modes select a task outline with prerequisite steps and stored mode metadata. Every mode uses the same read-only broker. Structured outlines are templates. A completed mock response verifies the task state and read evidence, and implies neither implementation nor test success. The index retains file names, content hashes, lightweight symbol and relative-import metadata in the private data directory. It reads at most 60 candidate files per request, reuses unchanged extraction, and returns bounded matches and edges. It does not store file bodies in FTS. Import and symbol extraction are heuristic. Index reuse still requires descriptor-safe reads to verify content hashes.
+
+Manifests inspected with `extension-inspect` are protected, user-selected files outside the workspace. The declaration supports typed scalar parameters, explicit capability requests and six extension kinds. Inspection has no executable configuration, connection establishment, or capability grant. A future connector needs a separate trusted grant store, brokered request validation, expiry and revocation, execution isolation, and redacted audit events before dispatch.
+
+The repository index now uses pinned Tree-sitter WASM grammars for JS/TS, JSX/TSX, Python, Java, C/C++, Rust, Go, HTML, and CSS. Git-staged paths receive a bounded ranking boost. Import edges and candidate cross-file calls are built within the index sample. SQL, Markdown, JSON and TOML currently receive path and language metadata. The resolver is syntax-based and does not perform type checking or full compiler/module resolution. The syntax-version hash forces re-extraction after the parser upgrade while preserving existing user state.
+
+The built-in MCP broker lists and calls one fixed workspace inventory tool under the native read policy. Inputs are schema-checked, cancellation and timeouts are bounded, returned data is marked untrusted, and audits contain operation metadata only. External transport and process launch require a separate brokered connector. Debian and AppImage packaging configuration stages the pinned Node runtime and supported parser assets inside the application's resources.

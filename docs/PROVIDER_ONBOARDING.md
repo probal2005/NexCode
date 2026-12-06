@@ -43,3 +43,25 @@ PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npm --prefix desktop run test:
 ```
 
 Record the account-plan check, exact eligible model, probe outcome, observed dashboard usage, and any error code. Keep the token, key, passphrase, permit, and exact binding private.
+
+## Retry after an authentication failure
+
+An HTTP 401 points to credential acceptance. Check that the token is active and was entered correctly at the hidden prompt. An HTTP 403 points to request scope. Check the permit's exact Cloudflare account ID against the dashboard and confirm the token's Workers AI Read and Edit permissions for that account. The HTTP status alone cannot distinguish every provider-side cause. NexCode omits the raw response, token and headers.
+
+A failed HTTP response consumes a reserved request. Read the reset time and seconds in the local QUOTA error, or enter `/quota` in chat. Wait for the existing account window or cooldown to expire. The countdown is computed when the error is issued. A replacement token requires a permit bound to its digest, and a replacement permit does not clear the account window.
+
+On the Ubuntu host, build the branch, start `node dist/cli.js --workspace "$PWD" chat` and enter `/setup cloudflare`. Reuse the enrolled issuer. Choose `hidden` or `keyring` for the replacement token. If its permit has expired or binds the old token, choose `new` and confirm the current evidence again. Verify the displayed model, permit expiry, and available quota before typing `probe`. Confirm the upstream request usage and Workers Free billing in the dashboard. The earlier 401 and the locally blocked retry leave Qwen unqualified.
+
+[Cloudflare API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) · [Workers AI compatible API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
+
+### Qualification status for the Phase 4 build
+
+| Provider | Adapter evidence | Live evidence and activation |
+| --- | --- | --- |
+| Cloudflare Workers AI | Offline contract, exact-model catalog and synthetic streaming fixtures | Earlier authentication refusal, then local quota refusal. Replacement credentials and Qwen remain unqualified. |
+| Groq | Offline contract and synthetic permit path | Account-specific qualification required. |
+| Gemini | Offline API codec contract | Account-specific permit path and live testing pending. |
+| Cerebras, OpenRouter, NVIDIA NIM, Mistral, SambaNova | Offline compatible API contracts | Account-specific permit path and live testing pending. |
+| Ollama | Offline local streaming codec | Installed server, selected model and local resource acceptance pending. |
+
+The published Qwen schema still lists a non-deprecated model with streaming and tool-call fields. Follow the single guided Cloudflare retry workflow above once the local window resets. An old or differently bound permit requires fresh signing through the existing issuer. Verify direct Workers Free account eligibility and compare the authorized synthetic probe with the provider dashboard before considering any separate workspace activation.
