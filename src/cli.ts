@@ -14,7 +14,9 @@ import { Fault, fields, log, publicFault, string } from './core.js'
 import type { Emit } from './core.js'
 import { Store } from './store.js'
 import { verifySandbox } from './verify-sandbox.js'
+import { verifyLocal } from './verify-local.js'
 import { verifyEdits } from './verify-edits.js'
+import { CodingRehearsal } from './rehearsal.js'
 import { Workspace } from './workspace.js'
 
 type Write = (line: string) => void
@@ -29,6 +31,7 @@ function openStore(directory: string, workspace: Workspace) {
 async function invoke(method: string, value: unknown, workspace: Workspace, directory: string,
   signal: AbortSignal, emit: Emit) {
   switch (method) {
+    case 'v1.diagnostics': fields(value, []); return doctor(workspace.root, path => new Workspace(path), signal)
     case 'v1.providers': fields(value, []); return providerStatus()
     case 'v1.inventory': fields(value, []); return workspace.inventory(signal)
     case 'v1.git': fields(value, []); return workspace.gitInfo(signal)
@@ -131,6 +134,20 @@ async function invoke(method: string, value: unknown, workspace: Workspace, dire
 }
 
 async function rpc(workspace: Workspace, directory: string, processSignal: AbortSignal) {
+  let rehearsal: CodingRehearsal | undefined
+  async function runRequest(method: string, params: unknown, signal: AbortSignal, emit: Emit) {
+    if (method === 'v1.rehearsal.start') {
+      fields(params, [])
+      rehearsal = new CodingRehearsal()
+      return rehearsal.status()
+    }
+    if (method === 'v1.rehearsal.approve') {
+      const digest = string(fields(params, ['digest']).digest, 64)
+      if (!rehearsal) throw new Fault('STATE', 'Start a disposable rehearsal first')
+      return rehearsal.approve(digest, signal)
+    }
+    return invoke(method, params, workspace, directory, signal, emit)
+  }
   type Id = string | number
   const active = new Map<Id, { controller: AbortController; job: Promise<void> }>()
   function error(id: Id | null, code: number, message: string, data?: unknown) {
@@ -164,7 +181,7 @@ async function rpc(workspace: Workspace, directory: string, processSignal: Abort
     const key = id
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, processSignal])
-    const job = invoke(String(request.method), request.params ?? {}, workspace, directory, signal,
+    const job = runRequest(String(request.method), request.params ?? {}, signal,
       event => json({ jsonrpc: '2.0', method: 'v1.event', params: { requestId: key, event } }))
       .then(result => json({ jsonrpc: '2.0', id: key, result }))
       .catch(reason => {
@@ -225,12 +242,19 @@ async function main() {
   const [command, argument, ...extra] = positionals
   if (!command || values.help || command === 'help') {
     write('Usage: nexcode [--workspace DIR] [--data-dir DIR] [--events] COMMAND [ARG]')
-    write('Commands: doctor, verify-edits, verify-sandbox, chat, trust-add, trust-list, trust-revoke, provider-status, quota, sessions, inventory, git, diff, diff-worktree, map, read, search, plan, resume, session, memory-list, memory-add, memory-delete, rpc')
+    write('Commands: doctor, verify-local, verify-edits, verify-sandbox, chat, trust-add, trust-list, trust-revoke, provider-status, quota, sessions, inventory, git, diff, diff-worktree, map, read, search, plan, resume, session, memory-list, memory-add, memory-delete, rpc')
     write('Provider commands: catalog, provider-inspect, model-list, discover, discovery-history, registry-install, registry-history, route-explain, route-history, quota-details, benchmark, benchmark-history')
     return
   }
-  if (extra.length || (['doctor', 'verify-edits', 'verify-sandbox', 'chat', 'rpc'].includes(command) && argument !== undefined)) throw new Fault('INVALID_INPUT', 'Unexpected positional arguments')
+  if (extra.length || (['doctor', 'verify-local', 'verify-edits', 'verify-sandbox', 'chat', 'rpc'].includes(command) && argument !== undefined)) throw new Fault('INVALID_INPUT', 'Unexpected positional arguments')
   const selected = values.workspace ?? process.cwd()
+  if (command === 'verify-local') {
+    const result = await verifyLocal(AbortSignal.timeout(55000))
+    json(result)
+    if (result.checks.some(check => check.status === 'FAIL')) process.exitCode = 1
+    else if (result.checks.some(check => check.status === 'BLOCKED')) process.exitCode = 3
+    return
+  }
   if (command === 'verify-sandbox') {
     const result = await verifySandbox(AbortSignal.timeout(30000))
     json(result)

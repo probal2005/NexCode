@@ -42,3 +42,19 @@ Phase 1C is implemented and validated within the available offline and disposabl
 The pre-change verification passed all 40 baseline tests on the existing unborn Git branch. Phase 2 added manual public-source discovery and proposals, signed registry history and revocation, nine offline-tested provider contracts including Cloudflare/Groq, task-aware routing with explanations, granular shared quota accounting, context fitting, benchmark history, and versioned CLI/RPC provider management. The new native parent check and integration fixture exercise an interrupted edit followed by a symlink replacement.
 
 Discovery fetched 11 public sources and recorded 20 distinct candidates. The synthetic benchmark passed seven cases and reduced its fixture context from 2,544 to 700 bytes. Neither result assigns live model scores or verifies free account eligibility. Final lint, type checking, build and all 49 tests passed. CLI/RPC smokes and disposable native verification passed. [Test strategy](TEST_STRATEGY.md) Production activation remains gated. The cloud sandbox still fails UID mapping and lacks a usable Secret Service session. No live inference, hosted CI, repository commit, push, deployment, desktop work, or Phase 3 implementation occurred.
+
+# Phase 3 desktop checkpoint
+
+Branch `phase-3/desktop` starts at GitHub `main` commit `3b257d674c30b62ba21734424d02051ae38b182d`. The Tauri 2 workbench, React frontend, versioned stdio client, and a narrow Rust bridge are implemented. Engine additions expose fixed diagnostics, connection-scoped disposable approval rehearsal, and scoped session title metadata without adding execution, workspace mutation, credential, or live activation commands.
+
+The existing 49 engine tests and three new desktop protocol/engine tests passed. Chromium integration exercised actual stdio, Git content and diffs, mock output, sandbox diagnostics, approvals in an in-memory fixture, and reconnect to SQLite session history. Chromium screenshots are separate from native verification. No branch push, merge, release or deployment. [Desktop runbook](DESKTOP.md)
+
+The native Tauri debug build with embedded frontend assets passed and both Rust bridge tests passed, including the native subprocess exchange with the staged engine. The graphical Xvfb launch was blocked by the missing WebKitGTK network process at its system path. GitHub reported the baseline Headless checks workflow completed successfully.
+
+## Physical Ubuntu Phase 2 acceptance and Phase 3 follow-up
+
+Received separate owner-reported physical-host results for Phase 2 commit `3b257d6`. Ubuntu 26.04.1 passed all 49 original tests and the reported native mutation, read-only sandbox and Secret Service fixtures. Full process isolation, live provider qualification and the Phase 3 graphical window were not included. [Physical host record](UBUNTU_ACCEPTANCE.md)
+
+The Phase 3 branch now includes a local acceptance command, an offline Ed25519 permit signer, and a Security panel pointing users to exact host checks. Updated the audited lint dependencies without using a force fix. The original execution gates remain in place. [Commands and individual issuer workflow](UBUNTU_SETUP.md#physical-ubuntu-follow-up)
+
+Cloud follow-up reproduced the seven headless npm audit findings and found two additional desktop tooling findings. The updated root and desktop audits each reported zero. The cloud acceptance command passed the reparented mutation conflict fixture and reported the actual NexCode Secret Service and three namespace-dependent checks blocked. Aggregate resource isolation and live qualification remain not tested.

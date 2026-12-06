@@ -313,7 +313,7 @@ export class Store {
   }
 
   list(workspace: string) {
-    return this.db.prepare("SELECT id, json_extract(body, '$.state') AS state FROM session WHERE workspace=? ORDER BY rowid DESC LIMIT 50")
+    return this.db.prepare("SELECT id, json_extract(body, '$.state') AS state, json_extract(body, '$.goal') AS goal, json_extract(body, '$.inference') AS inference FROM session WHERE workspace=? ORDER BY rowid DESC LIMIT 50")
       .all(workspace)
   }
 

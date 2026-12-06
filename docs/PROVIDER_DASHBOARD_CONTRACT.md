@@ -16,3 +16,7 @@ Credential onboarding, permit checking, model preference and activation use the 
 ## Benchmark
 
 Run `nexcode benchmark` and inspect `benchmark-history`. The current suite is deterministic with fixed synthetic fixtures. It checks repository understanding, test and documentation planning, review, symbol retrieval, context retention, and a mock bug-repair scenario that exercises native edit and rollback in a disposable workspace. On the recorded run it passed **7 of 7** cases across 15 mock requests. Five cases made mock requests, or one successful request-consuming case per three mock requests. The compaction fixture sent **700 bytes from 2,544 bytes**, including its policy and truncation marker. The suite records mock requests, repair count and approval checkpoints. Live latency, token consumption, quota efficiency, user intervention, regression rates on real tasks, and model quality remain unmeasured. Add model-generated code/test tasks and held-out expected outputs before comparing live models.
+
+## Phase 3 desktop consumer
+
+The Provider panel uses catalog, models, quotas and routing history through the fixed Tauri bridge. The selector inspects reviewed model metadata. Credentials, live activation and registry installation remain in the qualified CLI rather than webview commands. See [the desktop runbook](DESKTOP.md).

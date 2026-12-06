@@ -87,3 +87,19 @@ Issuer revocation takes effect on subsequent checks in that state directory. Req
 Discovery uses only fixed public HTTPS sources. It rejects redirects, ignores extracted destinations, and sends no provider credentials. Registry signatures, expiry, sticky revocations, and per-model permits gate route selection. The quota ledger provides local caps and does not verify provider billing. Keep credential onboarding in the dedicated interactive path.
 
 The native helper now checks parent identity before and after rename. A disposable test replaced a parent with a symlink after the old file was parked. Publish and automatic rollback refused, the external sentinel was unchanged, and the original recovery inode was retained. This narrows the window and does not establish general filesystem compare-and-swap or qualify hostile concurrent writes. The cloud startup and Secret Service blockers persisted.
+
+## Phase 3 desktop
+
+The desktop IPC boundary accepts fixed methods from the local primary window, with native directory selection and capped stdio frames. Workspaces and model output remain untrusted data. CodeMirror and the diff viewer render text. Scratch edits are not saved. Exact-digest approval is available only for a disposable rehearsal. Neither the shell execution path nor mutating filesystem helpers are connected to the renderer. Remote credential operations and live activation remain in the separate qualified CLI. [Desktop runbook](DESKTOP.md)
+
+## Physical Ubuntu evidence and follow-up
+
+The owner-reported Phase 2 run passed the disposable native edit, Bubblewrap mount, network and timeout, and synthetic Secret Service fixtures on Ubuntu 26.04.1. Full process isolation and live qualification were untested there. The cloud retains its separate UID-mapping and desktop/keyring blockers. [Physical host record](UBUNTU_ACCEPTANCE.md)
+
+`verify-local` executes fixed operations on newly generated synthetic workspaces. It checks replacement and rollback refusal after parent reparenting, the actual NexCode Secret Service save/load/remove adapter, cancellation of an observed detached sandbox shell and its child, applied per-process resource limits, and a writable descriptor mount confined to the disposable workspace. It never dispatches through an unrestricted host shell, exposes a writable broker operation, or changes application activation state. Aggregate cgroup containment and general filesystem compare-and-swap remain unverified.
+
+The dependency review reproduced seven moderate npm findings on the old headless lockfile via the minimatch dependency chain (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4). ESLint 10.16.0 and typescript-eslint 8.74.0 are pinned and compatible with Node 24.22.3 and TypeScript 5.9.3. The resolved minimatch is 11.0.10. No force-audit upgrade was used.
+
+A locally controlled issuer authenticates the user's review only. Neither the issuer key nor a signed permit establishes no-overage. Maintain verified provider-side billing controls, a separately reviewed privacy scope, and expire or revoke evidence when terms, account settings, models, or credentials change. [Individual qualification workflow](UBUNTU_SETUP.md#individual-issuer-and-permit-workflow)
+
+The Phase 3 desktop lockfile also updated within the existing Vite major to Vite 7.3.8 with esbuild 0.28.2. Separate npm audits of the root and desktop lockfiles reported zero known findings after the changes.

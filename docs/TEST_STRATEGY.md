@@ -41,3 +41,11 @@ Run `node dist/cli.js verify-edits` for the end-to-end disposable mock workflow.
 ## Phase 2 execution
 
 The pre-change suite passed 40 tests. The final lint, type check, and build passed, and all 49 tests passed. The added suite covers discovery extraction and redirect controls, signature/expiry/revocation/rollback handling, compatible and native contract fixtures, atomic shared quotas and once-only reconciliation, hard eligibility and safe fallback, compacted tool pairing, a reproducible benchmark and protocol smoke, and native parent replacement recovery. Public source fetches are discovery integration only. No live model, hosted CI, Ubuntu namespace containment, or real keyring check ran. See [benchmark measurements](PROVIDER_DASHBOARD_CONTRACT.md#benchmark) and [discovery results](PROVIDER_DISCOVERY.md#6-december-2026-discovery-run).
+
+## Physical Ubuntu follow-up
+
+The owner reported 49/49 Phase 2 tests plus passing native-edit, sandbox fixture and synthetic Secret Service checks on Ubuntu 26.04.1. See [the compatibility record](UBUNTU_ACCEPTANCE.md) for the exact commit and host. Do not combine those results with later cloud test counts.
+
+Run `node dist/cli.js verify-local` for the separate disposable follow-up. It expects to observe a sandbox shell in its own session and a child before cancellation, then uses PID and start time to check if either remains live. Resource verification reads the broker-imposed per-process values from procfs. A fixed test exercises a writable descriptor mount and attempts a symlink write to an excluded host sentinel. The mutation fixture attempts both publish and rollback after parent replacement and checks that outside and recovery data are preserved. The Secret Service check uses the same NexCode keyring adapter as interactive chat. Signed-issuer regression coverage verifies offline signing, synthetic scope and exclusive output creation independently of real provider credentials.
+
+The patched cloud build passed 50 engine tests, three desktop protocol/engine tests, two Rust bridge tests, and one Chromium integration scenario. Clean root and desktop installs, lint, type checks, frontend production build and the Tauri debug build passed. The cloud `verify-local` exited 3 after passing native conflict protection and reporting the Secret Service and sandbox checks blocked.

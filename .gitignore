@@ -2,3 +2,27 @@ node_modules/
 dist/
 
 .nexcode-edits/
+desktop/src-tauri/engine/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/playwright-report/
+desktop/test-results/
+
+# Local credentials, provider evidence and state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+issuer.pub
+*-payload.json
+*-permit.json
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+.nexcode/

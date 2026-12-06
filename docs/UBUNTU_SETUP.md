@@ -6,7 +6,7 @@ Use an ordinary user account on Ubuntu 24.04. The local checks below leave kerne
 
 ```sh
 sudo apt-get update
-sudo apt-get install --no-install-recommends build-essential linux-libc-dev git ripgrep bubblewrap iproute2 libsecret-tools libglib2.0-bin util-linux
+sudo apt-get install --no-install-recommends build-essential linux-libc-dev git ripgrep bubblewrap iproute2 libsecret-tools libglib2.0-bin util-linux openssl
 # With nvm already installed from its official distribution, run from the NexCode checkout.
 nvm install
 nvm use
@@ -79,3 +79,58 @@ Use `/check-permit PROVIDER /absolute/permit.json` before validation to inspect 
 ## Phase 2 acceptance
 
 After the local Phase 1C checks, run `discover community`, `catalog`, `route-explain 'Review repository'`, and `benchmark`. Inspect `discovery-history`, `route-history`, and `benchmark-history` in the same private state directory. Review team-signed metadata before installing it. Use separately reviewed no-overage account permits for any live validation. Continue to run mount, process-tree, keyring, and mutation boundary checks on a real Ubuntu host before activation. [Discovery](PROVIDER_DISCOVERY.md) · [Benchmarks](PROVIDER_DASHBOARD_CONTRACT.md#benchmark)
+
+## Physical Ubuntu follow-up
+
+Ubuntu 26.04.1 LTS x86_64 is now a user-tested headless configuration at the Phase 2 baseline. The commands above also document Ubuntu 24.04 setup. See [the physical acceptance record](UBUNTU_ACCEPTANCE.md) for version-specific evidence and untested gates. After installing the prerequisites, run from this Phase 3 checkout in an unlocked desktop session as your ordinary user:
+
+```sh
+nvm use
+npm ci --ignore-scripts
+npm run lint
+npm run typecheck
+npm run build
+npm test
+node dist/cli.js doctor
+node dist/cli.js verify-edits
+node dist/cli.js verify-sandbox
+node dist/cli.js verify-local
+```
+
+`verify-local` returns 0 when its runnable fixtures pass, 1 on a failed assertion or unexpected error, and 3 if a prerequisite blocks a fixture. It separately marks aggregate resource isolation and live qualification NOT TESTED. It generates disposable directories and synthetic keyring entries. It does not modify OS settings, use a provider key, or enable production tools. If the sandbox rows are blocked, check the host namespace policy and Bubblewrap support. If the keyring row is blocked, run the command from an unlocked Secret Service desktop session with `libsecret-tools`. Share the JSON results without workspace source, credential digests, or private evidence. For the workbench itself, run the separate [native desktop smoke test](DESKTOP.md).
+
+## Individual issuer and permit workflow
+
+An individual can keep a dedicated local Ed25519 issuer. Keep its passphrase-protected key outside the checkout and use a separate verified reviewer if you cannot establish the provider controls yourself. Check the official account plan, exact model, a provider-enforced no-overage condition, usage limits and reset windows, permitted data scope, and privacy/retention terms. Prefer evidence from account settings, official terms, or written provider confirmation. A free label, credits, or a budget alert is insufficient. Leave the route disabled when evidence is missing. No requests are needed to prepare or inspect a permit.
+
+### Create and enroll a local issuer
+
+Run once from your project checkout. The private directory is created exclusively to avoid replacing existing keys.
+
+```sh
+project=$(pwd -P)
+issuer_dir="$HOME/.config/nexcode/issuer"
+mkdir -p "$(dirname "$issuer_dir")"
+(umask 077; mkdir "$issuer_dir" &&
+  openssl genpkey -algorithm ED25519 -aes-256-cbc -out "$issuer_dir/issuer.pem" &&
+  openssl pkey -in "$issuer_dir/issuer.pem" -pubout -out "$issuer_dir/issuer.pub")
+openssl pkey -pubin -in "$issuer_dir/issuer.pub" -outform DER | sha256sum
+node dist/cli.js --workspace "$project" trust-add "$issuer_dir/issuer.pub"
+node dist/cli.js --workspace "$project" trust-list
+node dist/cli.js --workspace "$project" chat
+```
+
+Compare the fingerprint from OpenSSL with the enrolled value. In chat select `/issuer FINGERPRINT`, enter the provider credential at the hidden `/add PROVIDER` prompt, then run `/binding PROVIDER`. The binding prints the canonical workspace and digest required by the permit. Keep chat open while preparing the permit in another terminal, or use the same credential in a new chat. Do not paste the API key into a command, payload, or support message.
+
+### Sign reviewed metadata offline
+
+Create `$HOME/.config/nexcode/issuer/synthetic-payload.json` in a private editor. Fill the exact account, model, metadata from `/binding`, short Unix epoch millisecond expiry, limits and evidence reference using [the permit fields](#permit-format). Set `scope` to `synthetic`. Set `hardFree` and `privacyApproved` to true only when the evidence supports both. Generate an example one-hour expiry with `node -p 'Date.now() + 3600000'`. Then sign a new permit file:
+
+```sh
+issuer_dir="$HOME/.config/nexcode/issuer"
+chmod 600 "$issuer_dir/synthetic-payload.json"
+node scripts/sign-permit.mjs "$issuer_dir/synthetic-payload.json" \
+  "$issuer_dir/issuer.pem" "$issuer_dir/synthetic-permit.json"
+```
+
+OpenSSL prompts for the issuer key passphrase. The signer creates a private output file and refuses to overwrite an existing permit. In chat run `/check-permit PROVIDER /absolute/path/to/synthetic-permit.json` to inspect the binding offline. Only after reviewing both the evidence and its expiry should you choose a live synthetic `/validate` or `/probe` and compare its usage with the official dashboard. A later workspace permit needs separate approval for sending source code and a fresh signing decision. Revoke the issuer with `trust-revoke FINGERPRINT` and revoke or rotate the API credential at the provider when appropriate. The GUI and acceptance command cannot activate these routes.

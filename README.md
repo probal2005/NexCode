@@ -52,3 +52,7 @@ Phase 1C adds `verify-edits` and `verify-sandbox`. Both commands generate their 
 ## Phase 2 provider commands
 
 Use `catalog`, `provider-inspect PROVIDER`, `model-list PROVIDER`, `discover [SOURCE]`, `discovery-history`, `registry-install PATH`, `registry-history`, `quota-details`, `route-explain GOAL`, `route-history`, `benchmark`, and `benchmark-history`. Public-source discovery is credential-free. Registry review, provider account qualification, and live activation are separate steps. [Discovery](docs/PROVIDER_DISCOVERY.md) · [Adapter qualification](docs/ADAPTER_DEVELOPMENT.md) · [Protocol](docs/PROVIDER_DASHBOARD_CONTRACT.md)
+
+## Desktop client
+
+The Phase 3 Tauri workbench opens workspaces through a native chooser and uses the existing local engine for read-only plans, diffs, sessions, and provider inspection. See the [Ubuntu prerequisites, launch commands, and smoke checks](docs/DESKTOP.md).

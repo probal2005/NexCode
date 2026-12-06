@@ -44,3 +44,7 @@ Trusted Ed25519 public keys are enrolled and listed by fingerprint in the privat
 ## Phase 2 infrastructure
 
 A credential-free discovery scan feeds review proposals. Signed metadata is installed separately into SQLite, with version and revocation enforcement. Route selection checks catalog and account eligibility before ranking. The transport reserves all quota windows in one transaction; provider-reported usage reconciles once. The read-only agent fits canonical history per provider and records compact summaries and route decisions. Benchmark and provider-management methods expose typed data for later clients. [Discovery](PROVIDER_DISCOVERY.md) · [Adapters](ADAPTER_DEVELOPMENT.md) · [Routing](ROUTING_AND_QUOTAS.md) · [RPC](PROVIDER_DASHBOARD_CONTRACT.md)
+
+## Phase 3 desktop client
+
+The Tauri 2 process owns a generation-scoped, framed stdio connection to the same headless engine. The React client is a typed presenter for workspace data, agent events, provider metadata and diagnostics. It does not route inference. The bridge allows the existing read-only RPCs plus fixed diagnostics and a connection-scoped in-memory rehearsal. Credentials, general commands and workspace writes remain outside the bridge. [Desktop architecture and verification](DESKTOP.md)
