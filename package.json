@@ -14,7 +14,9 @@
     "build": "tsc && cc -std=c17 -Wall -Wextra -Werror -O2 native/workspace.c -o dist/workspace-reader",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts docs/phase-0/*.test.ts"
+    "test": "node --test test/*.test.ts docs/phase-0/*.test.ts",
+    "verify:ubuntu": "bash scripts/ubuntu-acceptance.sh",
+    "verify:final": "bash scripts/final-acceptance.sh"
   },
   "devDependencies": {
     "@types/emscripten": "1.41.6",

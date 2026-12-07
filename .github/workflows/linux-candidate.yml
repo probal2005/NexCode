@@ -1,7 +1,7 @@
 name: Linux release candidate
 on:
   push:
-    branches: [phase-5/release-candidate]
+    branches: [phase-5/release-candidate, phase-6/stable-release]
   workflow_dispatch:
 
 permissions:
@@ -46,22 +46,37 @@ jobs:
           cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml --features tauri/custom-protocol
           mkdir -p "$RUNNER_TEMP/candidate"
           cp 'desktop/src-tauri/target/debug/bundle/deb/NexCode AI_0.1.0_amd64.deb' \
-            "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.deb"
-          bash scripts/smoke-deb.sh "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.deb"
-      - name: Attempt AppImage candidate
-        continue-on-error: true
+            "$RUNNER_TEMP/candidate/nexcode-amd64-test.deb"
+          bash scripts/smoke-deb.sh "$RUNNER_TEMP/candidate/nexcode-amd64-test.deb"
+      - name: Install and remove on the disposable Ubuntu runner
+        run: |
+          package="$RUNNER_TEMP/candidate/nexcode-amd64-test.deb"
+          sudo apt-get install -y "$package"
+          test -x /usr/bin/nexcode-desktop
+          test -f '/usr/share/applications/NexCode AI.desktop'
+          sudo apt-get remove -y nex-code-ai
+          test ! -e /usr/bin/nexcode-desktop
+      - name: Build and extract-test AppImage candidate
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
           npm --prefix desktop run tauri -- build --debug --bundles appimage --verbose
           cp 'desktop/src-tauri/target/debug/bundle/appimage/NexCode AI_0.1.0_amd64.AppImage' \
-            "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.AppImage"
+            "$RUNNER_TEMP/candidate/nexcode-amd64-test.AppImage"
+          bash scripts/smoke-appimage.sh "$RUNNER_TEMP/candidate/nexcode-amd64-test.AppImage"
       - name: Generate checksums
         run: |
           cd "$RUNNER_TEMP/candidate"
-          sha256sum nexcode-phase5-amd64-test.* > SHA256SUMS
+          sha256sum nexcode-amd64-test.* > SHA256SUMS
+          cat SHA256SUMS
+          {
+            echo '### Linux candidate SHA-256 checksums'
+            echo '```text'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: nexcode-phase5-linux-test
+          name: nexcode-linux-test
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { constants, renameSync, symlinkSync } from 'node:fs'
-import { mkdir, mkdtemp, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, readdir, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Fault } from './core.js'
 import { Keyring } from './keyring.js'
@@ -75,7 +75,7 @@ async function markedTree(marker: string) {
   return groups.find(group => group.length >= 2) ?? []
 }
 
-async function processTree(workspace: string, signal: AbortSignal) {
+async function processTree(workspace: string, signal: AbortSignal, observe?: (pids: string[]) => Promise<void>) {
   const marker = 'nexcode-acceptance-' + randomUUID()
   const stop = new AbortController()
   const broker = new SandboxBroker(() => true)
@@ -90,6 +90,7 @@ async function processTree(workspace: string, signal: AbortSignal) {
       seen = await markedTree(marker)
       if (!seen.length) await delay(80, undefined, { signal })
     }
+    if (seen.length && observe) await observe(seen.map(item => item.pid))
   } finally {
     stop.abort()
     outcome = await running
@@ -155,6 +156,59 @@ async function keyringFixture(fixture: string, signal: AbortSignal) {
     try { if (saved) await keyring.remove('groq', AbortSignal.timeout(6000)) }
     finally { if (controlSaved) await keyring.remove('cloudflare', AbortSignal.timeout(6000)) }
   }
+}
+
+export async function verifyBrokerCgroup(group: string, signal: AbortSignal) {
+  const membership = await readFile('/proc/self/cgroup', 'utf8')
+  const controllerRoot = '/sys/fs/cgroup'
+  const controller = resolve(controllerRoot, '.' + group)
+  if (!controller.startsWith(controllerRoot + '/') || !membership.split('\n').includes('0::' + group)) {
+    throw new Fault('SANDBOX_BLOCKED', 'Broker fixture must run within its assigned cgroup')
+  }
+  const probe = await probeSandbox(signal)
+  if (probe.code !== 0 || probe.output !== 'nexcode-sandbox-probe-ok' || probe.stopped) {
+    throw new Fault('SANDBOX_BLOCKED', 'Bubblewrap did not initialize inside the disposable cgroup')
+  }
+  const fixture = await mkdtemp(join(tmpdir(), 'nexcode-broker-cgroup-'))
+  try {
+    const workspace = join(fixture, 'workspace')
+    const sentinel = join(fixture, 'host-only')
+    await mkdir(workspace)
+    await writeFile(sentinel, 'private fixture')
+    await writeFile(join(workspace, 'visible'), 'disposable fixture')
+    const broker = new SandboxBroker(() => true)
+    const request: CommandRequest = { workspace, timeout: 4000, network: false,
+      argv: ['/usr/bin/sh', '-ec',
+        'test -r /work/visible; test ! -e "$1"; test ! -e /sys/fs/cgroup/cgroup.procs; if touch /work/mutation 2>/dev/null; then exit 1; fi; network=$(readlink /proc/self/ns/net); test -n "$network"; test "$network" != "$2"',
+        'fixture', sentinel, await readlink('/proc/self/ns/net')] }
+    const result = await broker.run(request, broker.approve(request), signal)
+    requireFixture(result.code === 0 && !result.stopped, 'Broker fixture failed filesystem or network containment')
+    await resourceLimits(workspace, signal)
+    async function counter(file: string, key: string) {
+      const contents = await readFile(join(controller, file), 'utf8')
+      const row = contents.split('\n').find(line => line.startsWith(key + ' '))
+      const value = Number(row?.split(/\s+/)[1])
+      requireFixture(Number.isSafeInteger(value) && value >= 0, 'Invalid cgroup accounting counter')
+      return value
+    }
+    const throttleBefore = await counter('cpu.stat', 'nr_throttled')
+    const busy: CommandRequest = { workspace, timeout: 2500, network: false,
+      argv: ['/usr/bin/sh', '-ec', 'exec /usr/bin/yes > /dev/null'] }
+    const throttled = await broker.run(busy, broker.approve(busy), signal)
+    requireFixture(throttled.stopped === 'timeout' && await counter('cpu.stat', 'nr_throttled') > throttleBefore,
+      'Fixed CPU saturation fixture did not observe scheduler throttling')
+    const tasksBefore = await counter('pids.events', 'max')
+    const tasks: CommandRequest = { workspace, timeout: 2500, network: false,
+      argv: ['/usr/bin/sh', '-ec', 'i=0; while [ "$i" -lt 32 ]; do /usr/bin/sleep 8 & i=$((i+1)); done; wait'] }
+    await broker.run(tasks, broker.approve(tasks), signal)
+    requireFixture(await counter('pids.events', 'max') > tasksBefore, 'Bounded task fixture did not observe process-limit enforcement')
+    await processTree(workspace, signal, async pids => {
+      for (const pid of pids) {
+        const membership = await readFile(`/proc/${pid}/cgroup`, 'utf8')
+        requireFixture(membership.split('\n').includes('0::' + group), 'Broker descendant left the service cgroup')
+      }
+    })
+  } finally { await rm(fixture, { recursive: true, force: true }) }
 }
 
 export async function verifyLocal(signal: AbortSignal) {

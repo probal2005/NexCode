@@ -75,3 +75,7 @@ Ask, Plan, Review, Edit proposal, Agent proposal and Debug run against the read-
 ## Phase 5 release candidate
 
 Install the amd64 Debian test package and open **NexCode AI** from your application menu. First launch guides workspace selection, host diagnostics, provider setup and read-only permissions. The default mock mode requires no API key. [Installation](docs/LINUX_PACKAGING.md) · [Acceptance checklist](docs/PHASE5_ACCEPTANCE.md)
+
+For the Phase 6 installation pilot, run `npm run verify:ubuntu` after installing development prerequisites. The command generates a sanitized local report and leaves installation, provider authorization and physical GUI checks separate. [Ubuntu installation and acceptance](docs/PHASE6_ACCEPTANCE.md)
+
+For a final installation pilot report, run `NEXCODE_PACKAGE_DIR=/path/to/extracted/artifact npm run verify:final`. [Final acceptance workflow](docs/PHASE6_ACCEPTANCE.md#final-consolidated-sweep)
