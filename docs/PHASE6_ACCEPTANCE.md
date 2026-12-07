@@ -59,3 +59,11 @@ NEXCODE_PACKAGE_DIR="$HOME/Downloads/nexcode-linux-test" npm run verify:final
 This verifies the checkout against the Phase 6 baseline, runs the Ubuntu checks, and records the remaining physical and live activities in one private report. The package test uses a private snapshot and rejects unlisted files, symlinks, duplicate entries and checksum mismatches. Obtain the manifest from the trusted CI archive. Install and launch only after the integrity check. Databases and credentials remain untouched.
 
 The disposable broker test also drives CPU saturation and attempts a bounded set of child processes to verify kernel throttling and task-count events. Target-host memory pressure, broker crash recovery, and production per-command aggregate isolation remain separate release gates.
+
+### Physical Ubuntu 26.04 acceptance evidence
+
+The owner reported passing the native mutation conflict check, NexCode Secret Service round trip, sandbox process-tree and per-process resource checks, writable fixture containment, and the disposable cgroup v2 service and application-broker fixture. Engine and desktop builds and tests, Chromium integration, the Tauri debug build, and Rust bridge tests also passed.
+
+The run reported 2,157 ms for cold indexing and an invalid −445 ms for repeat indexing. The old harness subtracted wall-clock timestamps, which can move backwards. Both measurements from this run are excluded from performance acceptance. The benchmark now uses a monotonic clock and fails if elapsed time is invalid. Package verification remains pending because the CI archive had yet to be downloaded and extracted.
+
+The disposable cgroup result applies to its bounded workload. Production isolation acceptance still requires production-equivalent per-command containment, aggregate memory saturation, and crash recovery evidence. Physical installed-application acceptance and live provider qualification remain separate.

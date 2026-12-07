@@ -77,10 +77,9 @@ JS
   mkdir -p "$scratch/fixture"
   for ((i=0;i<80;i++)); do printf 'export function acceptanceSample%d() {}\n' "$i" >"$scratch/fixture/item-$i.ts"; done
   for pass in cold repeat; do
-    start=$(date +%s%3N)
-    if node dist/cli.js --workspace "$scratch/fixture" --data-dir "$scratch/state" repo-context acceptance >"$scratch/index.json" 2>/dev/null; then
-      end=$(date +%s%3N)
-      record PASS "Index $pass: $((end-start)) ms on an 80-file synthetic fixture"
+    if elapsed=$(node scripts/time-index.mjs "$scratch/fixture" "$scratch/state" 2>/dev/null) &&
+      [[ $elapsed =~ ^[0-9]+$ ]]; then
+      record PASS "Index $pass: $elapsed ms on an 80-file synthetic fixture"
     else record FAIL "Index $pass benchmark"; fi
   done
 else record 'NOT TESTED' 'Engine-dependent checks'; fi

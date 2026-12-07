@@ -94,3 +94,5 @@ Added `npm run verify:ubuntu` for private status reporting, build and integratio
 ### Final acceptance follow-up
 
 The consolidated `verify:final` runner records source ancestry, Ubuntu automation, package integrity and pending physical checks in a private report. Package verification binds every candidate to the checksum manifest before smoke testing. The fixed cgroup workload now checks CPU throttling and process-count enforcement with the actual sandbox broker where a user systemd manager is available.
+
+The owner confirmed the Phase 6 host fixtures on Ubuntu 26.04, including Secret Service, Bubblewrap and the disposable broker cgroup fixture. Fixed an invalid negative indexing duration caused by using wall-clock timestamps. The acceptance runner now measures the whole indexing command with a monotonic clock and rejects invalid durations. Package checks await the extracted archive. [Physical Ubuntu evidence](PHASE6_ACCEPTANCE.md#physical-ubuntu-2604-acceptance-evidence)
