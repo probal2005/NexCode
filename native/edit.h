@@ -153,7 +153,7 @@ static int edit_parent_current(int root, const char *path, int parent) {
 static int edit_command(int root, int argc, char **argv) {
     if (!strcmp(argv[1], "edit-lock") && argc == 2) {
         int vault = edit_vault(root, 1);
-        if (vault < 0 || flock(vault, LOCK_EX | LOCK_NB)) return 2;
+        if (vault < 0 || flock(vault, LOCK_EX)) return 2;
         if (puts("locked") < 0 || fflush(stdout)) return 2;
         char byte;
         ssize_t result;

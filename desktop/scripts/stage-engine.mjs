@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, createReadStream, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,13 @@ for (const file of readdirSync(repo + 'dist')) {
 }
 chmodSync(bundle + 'workspace-reader', 0o755)
 writeFileSync(bundle + 'package.json', '{"type":"module"}\n')
+
+const lock = JSON.parse(readFileSync(repo + 'package-lock.json', 'utf8'))
+for (const [path, entry] of Object.entries(lock.packages)) {
+  if (!path || entry.dev || /^node_modules\/(?:@types\/|tree-sitter-wasms$|web-tree-sitter$)/.test(path)) continue
+  if (!/^node_modules\/(?:@[\w-]+\/)?[\w-]+$/.test(path)) throw new Error('Unexpected runtime dependency layout')
+  cpSync(repo + path, bundle + path, { recursive: true })
+}
 
 const { grammars } = await import('../../dist/syntax.js')
 for (const [name, files] of [

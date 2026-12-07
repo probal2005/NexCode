@@ -17,3 +17,5 @@ Phase 3 is restricted to the desktop client on the authorized feature branch. Ru
 Phase 3 provider qualification uses the terminal wizard and the existing permit and quota gates. Keep secrets and signing material in the trusted terminal engine path. Desktop trust inspection exposes fingerprints and revocation flags only. Record provider dashboard evidence and live probe results separately from transport fixtures.
 
 Phase 4 offline work belongs on `phase-4/agent-intelligence`. Keep mode selection informational at the broker boundary, keep repository metadata in private state, and do not dispatch extension manifests or fictional approval results. Maintain the production command and write gates until host acceptance.
+
+Phase 5 test packaging and acceptance belong on `phase-5/release-candidate`. Keep fixtures, host diagnostics, credentials and qualified inference independent. Report artifacts as test packages and leave production gates closed until target acceptance is recorded.

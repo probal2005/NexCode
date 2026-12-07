@@ -137,3 +137,33 @@ test('schema 9 migrates a version 8 fixture while preserving sessions and quota 
   assert.equal(upgraded.accountQuota('fixture')?.used, 1)
   assert.deepEqual(upgraded.indexedFiles(root), [])
 })
+
+test('SQLite dialect index links SQL table references without executing statements', async t => {
+  const { root, state, write } = fixture(t)
+  write('schema.sql', '-- CREATE TABLE fake;\nCREATE TABLE "Users" (id INTEGER);')
+  write('query.sql', "SELECT 'FROM fake' FROM users;")
+  const workspace = new Workspace(root)
+  const store = new Store(state, root)
+  t.after(() => { workspace.close(); store.close() })
+  const result = await repositoryContext(workspace, store, 'Users query', new AbortController().signal)
+  assert.deepEqual(result.references, [{ from: 'query.sql', to: 'schema.sql', symbol: 'Users', line: 2 }])
+  assert.doesNotMatch(JSON.stringify(store.indexedFiles(root)), /fake/)
+})
+
+test('failed migration leaves the original version and session data intact', async t => {
+  const { root, state } = fixture(t)
+  const { DatabaseSync } = await import('node:sqlite')
+  const initial = new Store(state, root)
+  const saved = initial.create(root, 'retain on failure')
+  initial.close()
+  const path = join(state, 'sessions.sqlite')
+  const before = new DatabaseSync(path)
+  // Emulate an incompatible v8 database with a conflicting table name.
+  before.exec('PRAGMA user_version=8;')
+  before.close()
+  assert.throws(() => new Store(state, root), { code: 'DATABASE_MIGRATION' })
+  const after = new DatabaseSync(path, { readOnly: true })
+  t.after(() => after.close())
+  assert.equal(after.prepare('PRAGMA user_version').get()?.user_version, 8)
+  assert.match(String(after.prepare('SELECT body FROM session WHERE id=?').get(saved.id)?.body), /retain on failure/)
+})

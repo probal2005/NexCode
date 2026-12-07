@@ -123,3 +123,9 @@ The cloud cgroup v2 mount exposes CPU, memory and process controllers but is rea
 The Node archive is verified against a pinned official SHA-256. Parser modules are pinned in npm's lockfile, staged from installed dependencies, and invoked only over bounded files read by the native workspace policy. Syntax-based reference matches can be ambiguous and must not authorize edits. The local MCP inventory broker cannot execute commands or contact a network service. The Git rehearsal uses a fresh private repository, explicit approval, fixed commands and fixture-only author identity. There is no workspace mutation or remote Git action exposed by the rehearsal.
 
 The RustSec advisory for `chrono` concerns maintenance. `cargo tree -i chrono` reported no active native Linux reverse dependency in this build, while Cargo.lock still includes it as an optional transitive dependency of `serde_with`. Maintain the locked Tauri dependency set until there is a tested compatible fix.
+
+## Phase 5 acceptance changes
+
+First launch persists only completion status in renderer storage. Provider credentials and issuer passphrases remain in the trusted terminal flow. The SQL parser reads bounded source through the native workspace reader and executes no SQL. It derives candidate links only for uniquely indexed names.
+
+The native edit lock waits up to three seconds for an orphaned helper or concurrent writer to release its advisory lock. A timeout kills only the fixed waiting helper and fails closed. SQLite migration exceptions now distinguish contention and migration failures without disclosing private database contents. The user-systemd cgroup check exercises a disposable service and does not authorize application broker dispatch.
