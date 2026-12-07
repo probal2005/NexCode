@@ -80,3 +80,9 @@ The account owner reported a Cloudflare authentication failure and a later local
 Added pinned syntax parsers, candidate cross-file calls, Git-staged file ranking, mode-specific read-tool permissions, a built-in MCP inspection and inventory broker, a disposable Git approval fixture, and checksum-pinned Linux runtime packaging. A new schema migration test preserves existing sessions and quota counters. The latest cloud sample measured 44 ms to the first RPC and 37,008 KiB idle engine RSS. Cold parser-backed retrieval sampled 59 files in 5.65 s, warm retrieval reused 59 files in 136 ms, and mock review completed four turns in 254 ms. Cold grammar initialization adds startup cost. These are single cloud samples.
 
 The amd64 Debian debug package was extracted and its bundled Node runtime parsed a TypeScript fixture without Node on PATH. AppImage packaging is configured, but linuxdeploy failed in the cloud even after a FUSE-free retry. Native application launch and installed-runtime acceptance remain pending on target Ubuntu. [Installation and upgrade](LINUX_PACKAGING.md)
+
+## Phase 5 release candidate
+
+Branched from verified Phase 4 commit `81480af012b0c5db89358019cdaf7fcaf93ec431`. Added first launch with native workspace selection and real engine diagnostics, SQLite dialect indexing, safe migration failure diagnostics and a bounded native edit-lock wait for crash recovery. Added a disposable cgroup v2 user-systemd check and Linux package CI. The cloud cannot reach the user systemd manager or qualify aggregate isolation. No production capability was enabled.
+
+The Debian debug build passed its extraction smoke, including SQL indexing with its pinned bundled engine and a PATH with no Node runtime. First launch and reconnect passed in Chromium against the real local engine. Native installation and GUI acceptance remain pending on the target Ubuntu desktop. [Acceptance](PHASE5_ACCEPTANCE.md)

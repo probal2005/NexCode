@@ -98,7 +98,10 @@ export class Store {
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.close()
-      throw error
+      if (error instanceof Fault) throw error
+      const code = (error as { errcode?: number }).errcode
+      if (code === 5 || code === 6) throw new Fault('DATABASE_BUSY', 'State is busy. Close other NexCode instances and retry.')
+      throw new Fault('DATABASE_MIGRATION', 'State initialization or migration failed. Preserve the database and test a verified backup in a separate state directory.')
     }
   }
 

@@ -170,3 +170,7 @@ small { color: var(--muted); font-size: 12px; }
 .split-diff strong, .split-diff code { padding: 2px 8px; border-inline-end: 1px solid var(--line-soft); }
 .split-diff strong { position: sticky; top: 0; background: var(--raised); }
 .split-diff code { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--mono); }
+
+.setup-guide { margin: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); max-height: 38vh; overflow: auto; }
+.setup-guide .secondary { margin: 4px 6px 4px 0; }
+.setup-guide ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 18px; }

@@ -125,7 +125,10 @@ export class NativeEdits {
     const closed = new Promise<void>(resolve => child.once('close', () => resolve()))
     try {
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Fault('EDIT_LOCK', 'Workspace edit lock timed out')), 3000)
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          reject(new Fault('EDIT_LOCK', 'Workspace edit lock timed out'))
+        }, 3000)
         const fail = () => { clearTimeout(timer); reject(new Fault('EDIT_LOCK', 'Workspace edit lock unavailable')) }
         child.once('error', fail)
         child.once('close', fail)

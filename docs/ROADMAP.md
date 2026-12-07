@@ -56,3 +56,7 @@ Bounded repository metadata retrieval, six mock task modes, disposable multi-fil
 Phase 5 candidate scope after Phase 4 review: qualify a live synthetic provider and native desktop build on the target laptop, measure representative workloads, and add a separately reviewed sandboxed edit-and-test pilot on disposable repositories. Plan signed packages and broader integrations only after those evidence gates pass.
 
 The Phase 4 feature branch includes parser-backed retrieval, a built-in MCP inventory tool, approval-gated disposable Git operations and Linux test packaging. The Phase 5 release gate still requires target Ubuntu native installation and upgrade acceptance, aggregate cgroup evidence, a successful authorized synthetic provider probe, and review of the external MCP and real-workspace mutation boundaries. Keep those capabilities disabled during the packaging pilot.
+
+## Phase 5 release candidate
+
+The release candidate adds first-launch setup, SQL indexing, migration failure recovery, a delegated host diagnostics fixture, and Linux package CI. Release approval remains pending target Ubuntu native install and upgrade, aggregate isolation through the actual broker, and a successful separately authorized synthetic provider probe. Live providers, external MCP, and real-workspace mutations require their existing acceptance gates.

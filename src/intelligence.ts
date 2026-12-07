@@ -54,7 +54,7 @@ export async function repositoryContext(workspace: Workspace, store: Store, goal
       if (!(error instanceof Fault) || signal.aborted) throw error
       continue
     }
-    const digest = createHash('sha256').update('syntax-v1\0').update(source).digest('hex')
+    const digest = createHash('sha256').update('syntax-v2\0').update(source).digest('hex')
     const cached = previous.get(path)
     if (cached?.digest === digest) { current.push(cached); reused++ }
     else current.push({ path, digest, language: languages.get(extname(path))!, ...await parseMetadata(path, source) })
@@ -82,9 +82,24 @@ export async function repositoryContext(workspace: Workspace, store: Store, goal
       .find(item => item !== path && byPath.has(item))
     return resolved ? [{ from: path, to: resolved }] : []
   })).slice(0, 20)
+  const sqlSymbols = new Map<string, { to: string; symbol: string; line: number }[]>()
+  for (const [path, row] of byPath) {
+    if (row.language !== 'SQL') continue
+    for (const symbol of row.symbols) {
+      const key = symbol.name.toLowerCase()
+      const items = sqlSymbols.get(key) ?? []
+      items.push({ to: path, symbol: symbol.name, line: symbol.line })
+      sqlSymbols.set(key, items)
+    }
+  }
+  const sqlReferences = paths.flatMap(from => byPath.get(from)?.language === 'SQL' ?
+    byPath.get(from)!.calls.flatMap(call => {
+      const matches = sqlSymbols.get(call)
+      return matches?.length === 1 && matches[0].to !== from ? [{ from, ...matches[0] }] : []
+    }) : [])
   const references = dependencies.flatMap(({ from, to }) => byPath.get(to)!.symbols
     .filter(symbol => byPath.get(from)!.calls.includes(symbol.name))
-    .map(symbol => ({ from, to, symbol: symbol.name, line: symbol.line }))).slice(0, 20)
+    .map(symbol => ({ from, to, symbol: symbol.name, line: symbol.line }))).concat(sqlReferences).slice(0, 20)
   return {
     files: files.length, indexed: current.length, reused, partial: current.length < candidates.length,
     relevant: paths,

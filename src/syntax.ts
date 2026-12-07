@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module'
 import { extname } from 'node:path'
-import { Language, Parser } from 'web-tree-sitter'
-import type { Node } from 'web-tree-sitter'
+import type { Language, Node } from 'web-tree-sitter'
 
 const require = createRequire(import.meta.url)
 export const grammars: Readonly<Record<string, string>> = Object.freeze({
@@ -20,11 +19,13 @@ const callTypes = new Set(['call_expression', 'call', 'method_invocation'])
 const identifier = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
 export async function parseMetadata(path: string, text: string) {
+  if (extname(path).toLowerCase() === '.sql') return (await import('./sql-syntax.js')).parseSqlMetadata(text)
   const symbols: { name: string; line: number }[] = []
   const imports = new Set<string>()
   const calls = new Set<string>()
   const grammar = grammars[extname(path).toLowerCase()]
   if (!grammar) return { symbols, imports: [], calls: [] }
+  const { Language, Parser } = await import('web-tree-sitter')
   await (initialized ??= Parser.init())
   let language = cache.get(grammar)
   if (!language) {

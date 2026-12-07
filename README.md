@@ -71,3 +71,7 @@ node dist/cli.js git-history
 Ask, Plan, Review, Edit proposal, Agent proposal and Debug run against the read-only mock engine. The desktop mirrors the engine state and supports Git history and two diff layouts. The disposable rehearsal lets you inspect and approve a repair batch, then roll it back. See the [Phase 4 acceptance guide](docs/PHASE4_ACCEPTANCE.md) and [provider setup](docs/PROVIDER_ONBOARDING.md).
 
 [Linux test packaging](docs/LINUX_PACKAGING.md) bundles a checksum-pinned Node runtime and Tree-sitter assets. Use `node dist/cli.js git-rehearse` to inspect the temporary-repository workflow and rerun it with the printed approval digest. `node dist/cli.js mcp-tools` lists the fixed built-in broker, and `mcp-call workspace_inventory` invokes its read-only tool.
+
+## Phase 5 release candidate
+
+Install the amd64 Debian test package and open **NexCode AI** from your application menu. First launch guides workspace selection, host diagnostics, provider setup and read-only permissions. The default mock mode requires no API key. [Installation](docs/LINUX_PACKAGING.md) · [Acceptance checklist](docs/PHASE5_ACCEPTANCE.md)

@@ -100,6 +100,8 @@ export function App({ transport }: { transport: BridgeTransport }) {
   const [quotaNow, setQuotaNow] = useState(Date.now)
   const [tools, setTools] = useState<{ name: string; description: string }[]>()
   const [quotas, setQuotas] = useState<Quotas>()
+  const [firstLaunch, setFirstLaunch] = useState(() => localStorage.getItem('nexcode-setup-v1') !== 'done')
+  const [setupStep, setSetupStep] = useState<'workspace' | 'diagnostics' | 'provider' | 'permissions'>('workspace')
   const [setupOpen, setSetupOpen] = useState(false)
   const [issuers, setIssuers] = useState<{ id: string; revoked: number }[]>([])
   const [routes, setRoutes] = useState<Routing[]>([])
@@ -238,6 +240,11 @@ export function App({ transport }: { transport: BridgeTransport }) {
     finally { setDiagnosing(false) }
   }
 
+  const finishSetup = () => {
+    localStorage.setItem('nexcode-setup-v1', 'done')
+    setFirstLaunch(false)
+  }
+
   const rehearse = async (approve?: string) => {
     setReviewing(true)
     try {
@@ -309,6 +316,33 @@ export function App({ transport }: { transport: BridgeTransport }) {
           {tabs.map(({ name, icon: Icon }) => <button key={name} aria-pressed={panel === name} onClick={() => showPanel(name)}><Icon size={16} />{name}</button>)}
         </nav>
         {error && <div className="error" role="alert"><span>{error}</span><button className="icon tiny" aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div>}
+
+        {panel === 'Activity' && firstLaunch && <section className="setup-guide" aria-label="First launch setup">
+          <div className="panel-head"><div><h2>Set up NexCode</h2><p>Start with a local workspace and choose how to qualify a provider.</p></div>
+            <button type="button" className="secondary" onClick={finishSetup}>Skip setup</button></div>
+          {setupStep === 'workspace' && <>
+            <p>{connected ? 'Workspace connected through the native bridge.' : 'Choose a workspace using the system folder picker.'}</p>
+            <button type="button" className="secondary" disabled={!connected} onClick={() => setSetupStep('diagnostics')}>Continue to system checks</button>
+          </>}
+          {setupStep === 'diagnostics' && <>
+            <button type="button" className="secondary" disabled={!connected || diagnosing} onClick={() => void sandbox()}>
+              {diagnosing ? 'Checking…' : 'Check system compatibility'}
+            </button>
+            {checks.length > 0 && <ul aria-label="Setup diagnostic results">{checks.map(check =>
+              <li key={check.check}>{check.check} · {check.status}</li>)}</ul>}
+            <button type="button" className="secondary" disabled={!checks.length || diagnosing}
+              onClick={() => setSetupStep('provider')}>Continue to provider options</button>
+          </>}
+          {setupStep === 'provider' && <>
+            <p>The deterministic mock is available now. Cloudflare and Groq require account evidence and a signed synthetic permit.</p>
+            <button type="button" className="secondary" disabled={!connected} onClick={() => showPanel('Providers')}>Open provider setup</button>
+            <button type="button" className="secondary" onClick={() => setSetupStep('permissions')}>Continue with mock mode</button>
+          </>}
+          {setupStep === 'permissions' && <>
+            <p>Workspace access is read-only. Commands, writes and live inference remain gated. Model selection for this desktop session is deterministic mock.</p>
+            <button type="button" className="primary" onClick={finishSetup}>Finish setup</button>
+          </>}
+        </section>}
 
         {panel === 'Activity' && <>
           <section className="thread" aria-label="Conversation" ref={threadRef}>
@@ -455,6 +489,9 @@ export function App({ transport }: { transport: BridgeTransport }) {
 
         {panel === 'Security' && <section className="panel">
           <div className="panel-head"><div><h1>Settings &amp; security</h1><p>Workspace permissions and system readiness.</p></div></div>
+          <button type="button" className="secondary" onClick={() => {
+            setFirstLaunch(true); setSetupStep('workspace'); showPanel('Activity')
+          }}>Review first launch setup</button>
           <div className="data-row"><b>Appearance</b><div className="segments"><button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Dark</button><button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Light</button></div></div>
           <div className="data-row"><b>Workspace access</b><span>Read-only engine broker</span></div>
           <div className="data-row"><b>Provider credentials</b><span>Managed in the authorized CLI</span></div>

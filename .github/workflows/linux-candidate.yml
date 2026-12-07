@@ -1,0 +1,67 @@
+name: Linux release candidate
+on:
+  push:
+    branches: [phase-5/release-candidate]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev glib-networking ripgrep xz-utils
+          rustup toolchain install stable --profile minimal
+      - name: Install dependencies and check workbench
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix desktop ci --ignore-scripts
+          npm run build
+          npm --prefix desktop run lint
+          npm --prefix desktop run typecheck
+          npm --prefix desktop test
+      - name: Download the pinned Node distribution
+        run: |
+          archive="$RUNNER_TEMP/node-v24.22.3-linux-x64.tar.xz"
+          curl --fail --location --proto '=https' --retry 2 \
+            https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o "$archive"
+          echo "NEXCODE_NODE_ARCHIVE=$archive" >> "$GITHUB_ENV"
+      - name: Build and extract-test Debian candidate
+        run: |
+          npm --prefix desktop run package:deb -- --debug
+          cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml --features tauri/custom-protocol
+          mkdir -p "$RUNNER_TEMP/candidate"
+          cp 'desktop/src-tauri/target/debug/bundle/deb/NexCode AI_0.1.0_amd64.deb' \
+            "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.deb"
+          bash scripts/smoke-deb.sh "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.deb"
+      - name: Attempt AppImage candidate
+        continue-on-error: true
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          npm --prefix desktop run tauri -- build --debug --bundles appimage --verbose
+          cp 'desktop/src-tauri/target/debug/bundle/appimage/NexCode AI_0.1.0_amd64.AppImage' \
+            "$RUNNER_TEMP/candidate/nexcode-phase5-amd64-test.AppImage"
+      - name: Generate checksums
+        run: |
+          cd "$RUNNER_TEMP/candidate"
+          sha256sum nexcode-phase5-amd64-test.* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexcode-phase5-linux-test
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
