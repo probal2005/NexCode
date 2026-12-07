@@ -90,3 +90,7 @@ The Debian debug build passed its extraction smoke, including SQL indexing with 
 ## Phase 6 installation and acceptance
 
 Added `npm run verify:ubuntu` for private status reporting, build and integration tests, synthetic index timings, host security fixtures and package smoke checks. The cgroup service fixture now invokes the actual sandbox broker on fixed disposable tasks. Ubuntu packaging CI installs and removes the Debian package on the disposable runner and extract-tests both formats with no Node on PATH. No production dispatch or live provider gate was opened. [Installation pilot](PHASE6_ACCEPTANCE.md)
+
+### Final acceptance follow-up
+
+The consolidated `verify:final` runner records source ancestry, Ubuntu automation, package integrity and pending physical checks in a private report. Package verification binds every candidate to the checksum manifest before smoke testing. The fixed cgroup workload now checks CPU throttling and process-count enforcement with the actual sandbox broker where a user systemd manager is available.

@@ -80,7 +80,7 @@ async function main() {
     await new Promise(done => setTimeout(done, 100))
   }
   console.log('PASS: disposable cgroup memory, CPU and process limits, descendant accounting and teardown')
-  console.log(broker ? 'PASS: actual broker disposable descendant membership, cancellation, filesystem and network isolation' :
+  console.log(broker ? 'PASS: actual broker disposable CPU throttling, task ceiling, descendant membership, cancellation, filesystem and network isolation' :
     'Production dispatch remains gated. This command does not exercise the application broker.')
 }
 

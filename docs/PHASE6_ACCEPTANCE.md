@@ -47,3 +47,15 @@ If the local branch already exists, switch to it and fast-forward from `origin/p
 - Upgrade a private Phase 3 state copy to schema 9 and reopen it with the candidate. Keep the original intact. Compare session history, trusted issuer fingerprints and quota counters.
 - Measure native window startup and idle RSS on the target laptop. Record fixture timings and whether both packages launch without Node on PATH.
 - In the local engine CLI, wait for the existing quota window and follow [Cloudflare qualification](PROVIDER_ONBOARDING.md#retry-after-an-authentication-failure). Reuse the issuer, replace expired or mismatched permits, and approve only the synthetic probe. Compare resulting usage with the official account dashboard.
+
+## Final consolidated sweep
+
+After placing the CI packages together, replace the last command above with:
+
+```bash
+NEXCODE_PACKAGE_DIR="$HOME/Downloads/nexcode-linux-test" npm run verify:final
+```
+
+This verifies the checkout against the Phase 6 baseline, runs the Ubuntu checks, and records the remaining physical and live activities in one private report. The package test uses a private snapshot and rejects unlisted files, symlinks, duplicate entries and checksum mismatches. Obtain the manifest from the trusted CI archive. Install and launch only after the integrity check. Databases and credentials remain untouched.
+
+The disposable broker test also drives CPU saturation and attempts a bounded set of child processes to verify kernel throttling and task-count events. Target-host memory pressure, broker crash recovery, and production per-command aggregate isolation remain separate release gates.

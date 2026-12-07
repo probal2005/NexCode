@@ -103,13 +103,19 @@ if ((rust_ready)) && pkg-config --exists webkit2gtk-4.1 gtk+-3.0; then
 else record BLOCKED 'Native Tauri build and Rust tests: Rust and WebKitGTK development packages required'; fi
 if [[ -n ${NEXCODE_PACKAGE_DIR:-} ]]; then
   package_dir=$(realpath -- "$NEXCODE_PACKAGE_DIR")
-  if check 'Package SHA-256 checksums' bash -c 'cd -- "$1" && sha256sum --check SHA256SUMS' fixture "$package_dir"; then
-    shopt -s nullglob
-    debs=("$package_dir"/*.deb)
-    images=("$package_dir"/*.AppImage)
-    if ((${#debs[@]} == 1)); then check 'Debian extraction and bundled engine' bash scripts/smoke-deb.sh "${debs[0]}"; else record BLOCKED 'Exactly one Debian package is required'; fi
-    if ((${#images[@]} == 1)); then check 'AppImage extraction and bundled engine' bash scripts/smoke-appimage.sh "${images[0]}"; else record BLOCKED 'Exactly one AppImage is required'; fi
-  else record 'NOT TESTED' 'Package execution: checksum verification failed'; fi
+  shopt -s nullglob
+  mkdir "$scratch/packages"
+  if [[ -z $package_dir || ! -d $package_dir ]]; then
+    record FAIL 'Package directory is unavailable'
+  elif check 'Private package snapshot' cp --reflink=auto --no-dereference -- \
+    "$package_dir/SHA256SUMS" "$package_dir"/*.deb "$package_dir"/*.AppImage "$scratch/packages/"; then
+    if check 'Complete package SHA-256 manifest' bash scripts/verify-package-manifest.sh "$scratch/packages"; then
+      debs=("$scratch/packages"/*.deb)
+      images=("$scratch/packages"/*.AppImage)
+      if ((${#debs[@]} == 1)); then check 'Debian extraction and bundled engine' bash scripts/smoke-deb.sh "${debs[0]}"; else record BLOCKED 'Exactly one Debian package is required'; fi
+      if ((${#images[@]} == 1)); then check 'AppImage extraction and bundled engine' bash scripts/smoke-appimage.sh "${images[0]}"; else record BLOCKED 'Exactly one AppImage is required'; fi
+    else record 'NOT TESTED' 'Package execution: checksum verification failed'; fi
+  fi
 else record 'NOT TESTED' 'Package integrity and bundled engine (set NEXCODE_PACKAGE_DIR)'; fi
 record 'NOT TESTED' 'Physical application-menu launch, first launch, restart and session recovery'
 record 'NOT TESTED' 'Privileged install and uninstall on this host'
