@@ -7,6 +7,7 @@ dpkg-deb -x "$package" "$scratch"
 test "$(dpkg-deb --field "$package" Architecture)" = amd64
 test -x "$scratch/usr/bin/nexcode-desktop"
 test -f "$scratch/usr/share/applications/NexCode AI.desktop"
+find "$scratch/usr/share/icons" -name 'nexcode-desktop.png' -print -quit | rg -q .
 engine=$(find "$scratch/usr/lib" -path '*/engine/cli.js' -printf '%h\n')
 test -x "$engine/node"
 test -x "$engine/workspace-reader"

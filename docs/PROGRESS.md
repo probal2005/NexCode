@@ -86,3 +86,7 @@ The amd64 Debian debug package was extracted and its bundled Node runtime parsed
 Branched from verified Phase 4 commit `81480af012b0c5db89358019cdaf7fcaf93ec431`. Added first launch with native workspace selection and real engine diagnostics, SQLite dialect indexing, safe migration failure diagnostics and a bounded native edit-lock wait for crash recovery. Added a disposable cgroup v2 user-systemd check and Linux package CI. The cloud cannot reach the user systemd manager or qualify aggregate isolation. No production capability was enabled.
 
 The Debian debug build passed its extraction smoke, including SQL indexing with its pinned bundled engine and a PATH with no Node runtime. First launch and reconnect passed in Chromium against the real local engine. Native installation and GUI acceptance remain pending on the target Ubuntu desktop. [Acceptance](PHASE5_ACCEPTANCE.md)
+
+## Phase 6 installation and acceptance
+
+Added `npm run verify:ubuntu` for private status reporting, build and integration tests, synthetic index timings, host security fixtures and package smoke checks. The cgroup service fixture now invokes the actual sandbox broker on fixed disposable tasks. Ubuntu packaging CI installs and removes the Debian package on the disposable runner and extract-tests both formats with no Node on PATH. No production dispatch or live provider gate was opened. [Installation pilot](PHASE6_ACCEPTANCE.md)

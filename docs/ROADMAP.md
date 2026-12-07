@@ -60,3 +60,5 @@ The Phase 4 feature branch includes parser-backed retrieval, a built-in MCP inve
 ## Phase 5 release candidate
 
 The release candidate adds first-launch setup, SQL indexing, migration failure recovery, a delegated host diagnostics fixture, and Linux package CI. Release approval remains pending target Ubuntu native install and upgrade, aggregate isolation through the actual broker, and a successful separately authorized synthetic provider probe. Live providers, external MCP, and real-workspace mutations require their existing acceptance gates.
+
+Phase 6 release approval requires a complete installation pilot on the target Ubuntu desktop, copied-state recovery, aggregate broker qualification beyond the fixed service fixture, and authorized live synthetic provider evidence. The branch and CI packages are candidates only.

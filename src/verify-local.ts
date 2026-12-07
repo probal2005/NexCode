@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { constants, renameSync, symlinkSync } from 'node:fs'
-import { mkdir, mkdtemp, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, readdir, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -75,7 +75,7 @@ async function markedTree(marker: string) {
   return groups.find(group => group.length >= 2) ?? []
 }
 
-async function processTree(workspace: string, signal: AbortSignal) {
+async function processTree(workspace: string, signal: AbortSignal, observe?: (pids: string[]) => Promise<void>) {
   const marker = 'nexcode-acceptance-' + randomUUID()
   const stop = new AbortController()
   const broker = new SandboxBroker(() => true)
@@ -90,6 +90,7 @@ async function processTree(workspace: string, signal: AbortSignal) {
       seen = await markedTree(marker)
       if (!seen.length) await delay(80, undefined, { signal })
     }
+    if (seen.length && observe) await observe(seen.map(item => item.pid))
   } finally {
     stop.abort()
     outcome = await running
@@ -155,6 +156,35 @@ async function keyringFixture(fixture: string, signal: AbortSignal) {
     try { if (saved) await keyring.remove('groq', AbortSignal.timeout(6000)) }
     finally { if (controlSaved) await keyring.remove('cloudflare', AbortSignal.timeout(6000)) }
   }
+}
+
+export async function verifyBrokerCgroup(group: string, signal: AbortSignal) {
+  const probe = await probeSandbox(signal)
+  if (probe.code !== 0 || probe.output !== 'nexcode-sandbox-probe-ok' || probe.stopped) {
+    throw new Fault('SANDBOX_BLOCKED', 'Bubblewrap did not initialize inside the disposable cgroup')
+  }
+  const fixture = await mkdtemp(join(tmpdir(), 'nexcode-broker-cgroup-'))
+  try {
+    const workspace = join(fixture, 'workspace')
+    const sentinel = join(fixture, 'host-only')
+    await mkdir(workspace)
+    await writeFile(sentinel, 'private fixture')
+    await writeFile(join(workspace, 'visible'), 'disposable fixture')
+    const broker = new SandboxBroker(() => true)
+    const request: CommandRequest = { workspace, timeout: 4000, network: false,
+      argv: ['/usr/bin/sh', '-ec',
+        'test -r /work/visible; test ! -e "$1"; test ! -e /sys/fs/cgroup/cgroup.procs; if touch /work/mutation 2>/dev/null; then exit 1; fi; test "$(readlink /proc/self/ns/net)" != "$2"',
+        'fixture', sentinel, await readlink('/proc/self/ns/net')] }
+    const result = await broker.run(request, broker.approve(request), signal)
+    requireFixture(result.code === 0 && !result.stopped, 'Broker fixture failed filesystem or network containment')
+    await resourceLimits(workspace, signal)
+    await processTree(workspace, signal, async pids => {
+      for (const pid of pids) {
+        const membership = await readFile(`/proc/${pid}/cgroup`, 'utf8')
+        requireFixture(membership.split('\n').includes('0::' + group), 'Broker descendant left the service cgroup')
+      }
+    })
+  } finally { await rm(fixture, { recursive: true, force: true }) }
 }
 
 export async function verifyLocal(signal: AbortSignal) {
